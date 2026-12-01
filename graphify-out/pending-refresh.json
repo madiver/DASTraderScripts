@@ -59,7 +59,9 @@
     "hotkeys/set_auto_stop.das",
     "hotkeys/set_auto_stop_be_scale_1_1.das",
     "hotkeys/set_take_profit.das",
-    "assets/streamdeck/load-cfg-installation.json"
+    "assets/streamdeck/load-cfg-installation.json",
+    "hotkeys/swap_internal.das",
+    "tools/tests/swap-internal.test.cjs"
   ],
   "details": {
     "assets/streamdeck/entry-timeout-installation.json": {
@@ -259,19 +261,19 @@
       "sha256": "5b20011b7afb95008a965fb98f18ad826c121ec85a14a9478c19bd1499dcbfbf"
     },
     "tools/tests/trade-isolation.test.cjs": {
-      "reason": "Windows protection price validation and invalid-input retry suppression with regression coverage; fresh DAS/test extraction and semantic documentation merge pending.",
-      "sha256": "9720acbea3daa372e3130cca3337b672b28bcbb05337b90db8dc6bb59465850d"
+      "reason": "Windows protection price validation and invalid-input retry suppression with regression coverage; fresh DAS/test extraction and semantic documentation merge pending. 2026-11-23 shared Windows/Mac test runner repair and independent multi-long stop/TP coverage; test AST extraction and evidence merge pending.",
+      "sha256": "5302e9ad2bdd4b9f038df22d65041699cb7c29bc1ae1b925e2ac0150292f19df"
     },
     "USERGUIDE.md": {
-      "reason": "Windows protection price validation and invalid-input retry suppression with regression coverage; fresh DAS/test extraction and semantic documentation merge pending. LOAD CFG resets on physical and Virtual Stream Deck pages 1–5; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending.",
-      "sha256": "efb2a2de4187da0f93ceba8e80534144206d9d5b3ecd13cd6f47ede6caceac53"
+      "reason": "Windows protection price validation and invalid-input retry suppression with regression coverage; fresh DAS/test extraction and semantic documentation merge pending. LOAD CFG resets on physical and Virtual Stream Deck pages 1\u20135; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending. 2026-12-01 document required montages and optional companion windows; semantic extraction and evidence merge pending.",
+      "sha256": "2fae000e3bd439c0475aeb859c28986eaae2e81812c290af2dd6d30534de7269"
     },
     "TODO.md": {
       "reason": "2026-10-29 documentation review against current scripts, bindings, defaults and installation evidence; semantic extraction/merge not yet refreshed.",
       "sha256": "3726008719f2135c39d2f53183c087171e8bc763efda63b3799ebb2f0e531ee5"
     },
     "assets/streamdeck/README.md": {
-      "reason": "2026-10-30 Stream Deck timeout reset-group repair and current local installation verification; semantic extraction/merge remains pending. LOAD CFG resets on physical and Virtual Stream Deck pages 1–5; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending.",
+      "reason": "2026-10-30 Stream Deck timeout reset-group repair and current local installation verification; semantic extraction/merge remains pending. LOAD CFG resets on physical and Virtual Stream Deck pages 1\u20135; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending.",
       "sha256": "f53b952f8780dc7f62409062c0a450cb2ec58ae34e5314ab9bbdf869f29ce526"
     },
     "hotkeys/clear_trade_state.das": {
@@ -295,8 +297,16 @@
       "sha256": "d6f63afd0074c6f6938350194913f380aca5de2f547ce41b40acbb20392fd5a3"
     },
     "assets/streamdeck/load-cfg-installation.json": {
-      "reason": "LOAD CFG resets on physical and Virtual Stream Deck pages 1–5; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending.",
+      "reason": "LOAD CFG resets on physical and Virtual Stream Deck pages 1\u20135; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending.",
       "sha256": "3d520548056d67a43a638078e6ac0857b992decdd0b44e08de1a376b090583a1"
+    },
+    "hotkeys/swap_internal.das": {
+      "reason": "2026-12-01 allow swaps with missing optional charts or secondary tape, retaining both montage requirements; DAS extraction and evidence merge pending.",
+      "sha256": "2f8ef7e26124008afbd81433bc8ce3be4fdd4e67dd78ae2894080d9083d101ad"
+    },
+    "tools/tests/swap-internal.test.cjs": {
+      "reason": "2026-12-01 regression coverage for all32 window combinations and equal symbols; AST extraction and evidence merge pending.",
+      "sha256": "e5581ce8313e28e2272b9cca8d68e9662d5a4c1957ab33e211c3fba2117d51c7"
     }
   },
   "last_refresh": "windows-refresh-receipt.json",
@@ -304,6 +314,6 @@
   "source_head": "aa948053bd61825371385db245babac9809eaf5e",
   "source_hashes_verified": 117,
   "remaining_scope": "Retained graph/report/HTML predate timeout implementation, documentation review, rejected-short reconciliation and timeout reset-group repair. All pending files require DAS-aware extraction, fresh test extraction and semantic merge; no freshness claim. LOAD CFG default-reset documentation and installation record also await semantic extraction.",
-  "recorded_at": "2026-10-30T15:51:03.965622+00:00",
+  "recorded_at": "2026-12-01T04:29:13.392018-06:00",
   "reviewed_source_head": "021d10ed5784e34cea61251f7d43a5a174e79d5d"
 }

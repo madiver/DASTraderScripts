@@ -7,7 +7,8 @@ $momoSecondary = GetWindowObj("Secondary_OE");
 $momoPrimaryChart = GetWindowObj("Primary_Chart");
 $momoSecondaryChart = GetWindowObj("Secondary_Chart");
 $momoSecondaryTape = GetWindowObj("Secondary_TS");
-if (!IsObj($momoPrimary) || !IsObj($momoSecondary) || !IsObj($momoPrimaryChart) || !IsObj($momoSecondaryChart) || !IsObj($momoSecondaryTape)) {
+// Both montages are required; companion chart and tape windows are optional.
+if (!IsObj($momoPrimary) || !IsObj($momoSecondary)) {
     return;
 }
 // Capture BOTH original symbols before changing any window.
@@ -16,6 +17,6 @@ $momoSecondSymbol = $momoSecondary.Symb;
 if ($momoFirstSymbol == $momoSecondSymbol) { return; }
 $momoPrimary.Symbol = $momoSecondSymbol;
 $momoSecondary.Symbol = $momoFirstSymbol;
-$momoPrimaryChart.Symbol = $momoSecondSymbol;
-$momoSecondaryChart.Symbol = $momoFirstSymbol;
-$momoSecondaryTape.Symbol = $momoFirstSymbol;
+if (IsObj($momoPrimaryChart)) { $momoPrimaryChart.Symbol = $momoSecondSymbol; }
+if (IsObj($momoSecondaryChart)) { $momoSecondaryChart.Symbol = $momoFirstSymbol; }
+if (IsObj($momoSecondaryTape)) { $momoSecondaryTape.Symbol = $momoFirstSymbol; }

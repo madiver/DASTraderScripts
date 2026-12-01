@@ -859,8 +859,10 @@ LIMITP-based workflow tailored to your setup.
 
 The optional `hotkeys/swap_internal.das` swaps the symbols in `Primary_OE` and
 `Secondary_OE`, then updates `Primary_Chart`, `Secondary_Chart` and `Secondary_TS`.
-Both original symbols are saved before any window is changed. Keep each chart
-and Time & Sales window linked to its corresponding montage. Both charts use
+Both montages are required. Charts and the secondary Time & Sales window are
+updated when present; missing companion windows are skipped. Both original
+symbols are saved before any window is changed. Keep each chart and Time & Sales
+window linked to its corresponding montage. Both charts use
 one-minute candles; the existing primary tape remains linked to `Primary_OE`.
 Only the primary montage is used for Momo trading.
 

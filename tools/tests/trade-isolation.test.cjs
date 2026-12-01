@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
+const macOrderObserver = fs.readFileSync(path.join(root, 'hotkeys/check_working_sells.das'), 'utf8')
+  .includes('MacWorkingOrderState(');
 const entries = [...fs.readFileSync(path.join(root, 'keymap.yaml'), 'utf8')
   .matchAll(/label: (.+)\r?\n\s+scriptPath: (.+)/g)];
 const scripts = new Map(entries.map(m => [m[1].trim(), m[2].trim()]));
@@ -36,13 +38,16 @@ function translate(s) {
       token=>token==='&&'?'&':token==='||'?'|':token);
 }
 function runtime() {
-  const r = {positions:new Map(), quotes:new Map(), alerts:new Map(), orders:[], cancels:[], logs:[],
+  const r = {accounts:new Set(), positions:new Map(), quotes:new Map(), alerts:new Map(), orders:[], cancels:[], logs:[],
     missing:new Set(), waitHook:null, sendHook:null, cancelHook:null, account:'LIVE', symbol:'AAA', secondary:null,
-    ignoreStrictRefFilter:true,
+    ignoreStrictRefFilter:true, workingOrderHistoryCurrent:true, unavailableOrderBooks:new Set(), pendingOrders:[],
     seconds:36000, waits:[], montageQuotes:new Map(), calls:{window:0,position:0,quote:0}};
   r.cancel=o=>{o.canceled=true;if(r.cancelHook)r.cancelHook(o);else o.Open=0;};
   const key = (a,s) => a+'|'+s;
-  r.position = (a,s,share,avg=10) => r.positions.set(key(a,s),object({Share:share,AvgCost:avg}));
+  r.position = (a,s,share,avg=10) => {
+    r.accounts.add(a);
+    return r.positions.set(key(a,s),object({Share:share,AvgCost:avg}));
+  };
   r.quote = (s,bid=10,ask=10.02,last=10) => r.quotes.set(s,object({Bid:bid,Ask:ask,Last:last}));
   r.select = (a,s) => {r.account=a;r.symbol=s;};
   r.state = (a,s) => r.ctx.$tradeStates.Get(key(a,s));
@@ -83,17 +88,33 @@ function runtime() {
       return r.orders.filter(o=>o.Account===fields.Acc&&o.Symbol===fields.Symb&&matches(o))
         .sort((a,b)=>a.RefNum-b.RefNum)[0]||0;
     },
+    // Model the Mac host's three-state observation without assuming cancellation
+    // succeeded. Pending submissions still count, and only a bound exact order
+    // can be excluded. Native wire/session validation is covered by MacDAS tests.
+    MacWorkingOrderState:(account,symbol,side,excluded)=>{
+      if(!r.accounts.has(account) || !symbol || !['B','S'].includes(side) || !r.workingOrderHistoryCurrent ||
+        r.missing.has(account) || r.missing.has(key(account,symbol)) ||
+        r.unavailableOrderBooks.has(key(account,symbol))) return -1;
+      if(excluded && (!r.orders.includes(excluded) || !(excluded.Oid>0) ||
+        excluded.Account!==account || excluded.Symbol!==symbol ||
+        (excluded.Side==='B')!==(side==='B'))) return -1;
+      const matches=o=>o.Account===account && o.Symbol===symbol &&
+        (o.Side==='B')===(side==='B') && o.Open>0;
+      if([...r.orders,...r.pendingOrders].some(o=>!Number.isFinite(o.Open) || o.Open<0)) return -1;
+      return r.orders.some(o=>o!==excluded && matches(o)) ||
+        r.pendingOrders.some(matches) ? 1 : 0;
+    },
     Round:(n,prec,inc)=>prec===102?Math.round(n/inc)*inc:Math.round(n*10**prec)/10**prec,
     Wait:ms=>{r.waits.push(ms);r.seconds+=ms/1000;if(r.waitHook) r.waitHook(ms);}, FocusWindow:()=>{},
     NativeCancel:()=>{throw new Error('Unscoped native cancellation');},
     NativeReverse:()=>{
       const pos=r.positions.get(key(r.account,r.symbol))?.Share||0;
       const o=object({Account:r.account,Symbol:r.symbol,Side:pos<0?'B':'S',Share:ctx.Share,Price:ctx.Price,Route:ctx.ROUTE,
-        Type:'L',Open:ctx.Share,RefNum:r.orders.length+1,GetInfo(){},Cancel(){r.cancel(o);}});
+        Type:'L',Open:ctx.Share,RefNum:r.orders.length+1,Oid:r.orders.length+1,GetInfo(){},Cancel(){r.cancel(o);}});
       r.orders.push(o);if(r.sendHook)r.sendHook(o);
     },
     NewOrderObj:()=>{
-      let o=object({Open:1, Send(){o.Open=o.Share;o.RefNum=r.orders.length+1;r.orders.push(o);if(r.sendHook)r.sendHook(o);},
+      let o=object({Open:1, Send(){o.Open=o.Share;o.RefNum=r.orders.length+1;o.Oid=r.orders.length+1;r.orders.push(o);if(r.sendHook)r.sendHook(o);},
         Cancel(){r.cancel(o);},GetInfo(){}});return o;
     },
     NewAlertObj:()=>{
@@ -118,7 +139,15 @@ function runtime() {
   return r;
 }
 let count=0;
-function test(name,f) {try{f();count++;}catch(e){console.error('FAIL:',name);throw e;}}
+const failures=[];
+const filterIndex=process.argv.indexOf('--filter');
+const filter=filterIndex<0 ? '' : process.argv[filterIndex+1];
+if(filter===undefined) throw new Error('--filter requires part of a test name');
+function test(name,f) {
+  if(filter && !name.includes(filter)) return;
+  try { f(); count++; }
+  catch(error) { failures.push({name,message:error.message}); console.error('FAIL:',name,'-',error.message); }
+}
 for(const label of [...scripts.keys()].filter(s=>s.startsWith('Buy '))) {
   test(label+' rejects invalid projected trigger or limit without changing stop distance',()=>{
     for(const price of [0.4,0.55]) {
@@ -480,7 +509,9 @@ test('inline entry mode sizes protection from actual fills, not a rejected order
 });
 for(const label of [...scripts.keys()].filter(s=>/^Short T|^Cover /.test(s))) test(label+' cancellation is account scoped',()=>{
   const r=runtime();r.position('LIVE','AAA',-100);r.run(label);
-  assert(r.cancels.length>0);assert(r.cancels.every(c=>c.account==='LIVE'&&c.symbol==='AAA'&&c.flag==='BUY|SELL'));
+  const expectedSides=macOrderObserver && label.startsWith('Short T') ? ['SELL','BUY'] : ['BUY|SELL'];
+  assert.deepEqual(r.cancels.map(c=>c.flag),expectedSides);
+  assert(r.cancels.every(c=>c.account==='LIVE'&&c.symbol==='AAA'));
 });
 test('manual full sell and GTFO suspend pending entry staging',()=>{
   for(const label of ['Sell 1/1 Ask','GTFO']) {
@@ -635,12 +666,13 @@ test('scale-in keeps separate cancel and protection ticks',()=>{
   r.run('Buy MIB Bid SL');r.position('LIVE','AAA',200,10.15);const n=r.orders.length;r.tick();
   assert.equal(r.orders.length,n);r.tick();assert.equal(r.orders.at(-1).Share,200);
 });
-test('bounded order history fails conservatively to normal entry staging',()=>{
+test('long entry uses its platform order observation beyond 200 historical orders',()=>{
   const r=runtime();for(let i=0;i<201;i++){
     const o=r.ctx.NewOrderObj();o.Account='LIVE';o.Symbol='AAA';o.Side='B';o.Share=1;o.Send();o.Open=0;
   }
   r.run('Buy MIB Bid SL');r.position('LIVE','AAA',100);const n=r.orders.length;r.tick();
-  assert.equal(r.orders.length,n);r.tick();assert.equal(r.orders.at(-1).Type,'SLP');
+  assert.equal(r.orders.length,n+(macOrderObserver?1:0));
+  r.tick();assert.equal(r.orders.length,n+1);assert.equal(r.orders.at(-1).Type,'SLP');
 });
 test('late entry fill after first fast stop is still detected and resized',()=>{
   const r=runtime();r.run('Buy MIB Bid SL');r.position('LIVE','AAA',40);r.tick();
@@ -1173,7 +1205,8 @@ test('Cancel All honors stop-reset settings for a short and No Stops suppresses 
 test('short protection scans long order history over multiple ticks without exceeding the loop limit',()=>{
   const r=runtime();for(let i=0;i<205;i++)r.orders.push(object({Account:'LIVE',Symbol:'AAA',Side:'B',Open:0,RefNum:i+1}));
   r.run('Short T1 Bid');r.orders.at(-1).Open=0;r.position('LIVE','AAA',-100,10);
-  r.tick();assert.equal(r.orders.length,206);r.tick();assert.equal(r.orders.length,207);
+  r.tick();assert.equal(r.orders.length,macOrderObserver?207:206);
+  r.tick();assert.equal(r.orders.length,207);
   assert.equal(r.orders.at(-1).Type,'SLP');
 });
 test('a rejected short entry never creates protection or automatic route fallback',()=>{
@@ -1477,6 +1510,247 @@ for(const shares of [100,-100]) test('rejected low-price GTFO does not trigger a
   assert.equal(r.orders.length,1);assert.equal(r.orders[0].Route,'BESTL');
 });
 
+// The same scenarios run against both platform corpora. Fills, received sizes,
+// and cancellation acknowledgments are supplied independently by each fixture.
+function twoProtectedLongs(secondAccount='LIVE',secondSymbol='BBB',firstLabel='Buy MIB Bid SL') {
+  const r=runtime();
+  r.ctx.$singlePositionGuard=0;
+  const trades=[
+    {account:'LIVE',symbol:'AAA',average:10,label:firstLabel},
+    {account:secondAccount,symbol:secondSymbol,average:20,label:'Buy IB Bid SL'}
+  ];
+  for(const trade of trades) {
+    r.select(trade.account,trade.symbol);
+    r.position(trade.account,trade.symbol,0);
+    r.quote(trade.symbol,trade.average,trade.average+0.02,trade.average);
+    r.run(trade.label);
+    trade.entry=r.orders.at(-1);
+    assert.equal(trade.entry.Side,'B');
+    assert.equal(trade.entry.Symbol,trade.symbol);
+    trade.shares=trade.entry.Share;
+    trade.entry.Open=0;
+    r.position(trade.account,trade.symbol,trade.shares,trade.average);
+    for(let tick=0;tick<4;tick++) r.tick();
+    trade.record=r.state(trade.account,trade.symbol);
+    trade.stop=r.orders.findLast(o=>o.Account===trade.account && o.Symbol===trade.symbol && o.Type==='SLP');
+    trade.alert=r.alerts.get(trade.record.tpName);
+    assert(trade.stop);assert(trade.alert);
+    assert.equal(trade.stop.Share,trade.shares);
+    assert.equal(trade.record.entryPending,0);
+  }
+  r.select('TRSIM','UNRELATED');
+  r.position('TRSIM','UNRELATED',0);
+  r.quote('UNRELATED');
+  return {r,first:trades[0],second:trades[1]};
+}
+
+for(const label of buyLabels) test('multiple longs: '+label+' keeps independent stops and take profits off montage',()=>{
+  const {r,first,second}=twoProtectedLongs('LIVE','BBB',label);
+  assert.notEqual(first.record,second.record);
+  assert.notEqual(first.alert.Name,second.alert.Name);
+  for(const trade of [first,second]) {
+    assert.equal(trade.stop.Account,trade.account);
+    assert.equal(trade.stop.StopPrice,trade.average-0.5);
+    assert.equal(trade.alert.Symb,trade.symbol);
+    assert.equal(trade.alert.condition.px,trade.average+0.5);
+    assert(trade.alert.Script.includes('TP_ACCOUNT","'+trade.account+'"'));
+    assert(trade.alert.Script.includes('TP_SYMBOL","'+trade.symbol+'"'));
+    assert.equal(trade.record.stopArmed,1);
+  }
+  const count=r.orders.length;
+  for(let tick=0;tick<4;tick++) r.tick();
+  assert.equal(r.orders.length,count);
+  assert.equal(r.alerts.size,2);
+  assert.equal(r.symbol,'UNRELATED');
+});
+
+test('multiple longs: the same symbol in different accounts keeps separate quantities and TP payloads',()=>{
+  const {r,first,second}=twoProtectedLongs('TRSIM','AAA');
+  assert.notEqual(first.record.key,second.record.key);
+  assert.notEqual(first.stop.Share,second.stop.Share);
+  assert.notEqual(first.alert.Name,second.alert.Name);
+  r.sendHook=o=>{
+    if(o.Account==='LIVE' && o.Side==='S' && o.Type==='L') {
+      r.position('LIVE','AAA',first.shares-o.Share,first.average);
+      o.Open=0;
+    }
+  };
+  r.quote(first.symbol,first.average+1,first.average+1.02,first.average+1);
+  r.execute(first.alert.Script);
+  for(let tick=0;tick<4;tick++) r.tick();
+  assert.equal(second.stop.canceled,undefined);
+  assert.equal(second.stop.Share,second.shares);
+  assert.equal(r.alerts.get(second.alert.Name),second.alert);
+  assert.equal(second.record.lastStop,19.5);
+  assert.equal(second.record.tpRevision,1);
+});
+
+for(const exitFirst of [true,false]) test('multiple longs: TP fills restore only the triggering trade '+exitFirst,()=>{
+  const {r,first,second}=twoProtectedLongs();
+  const target=exitFirst?first:second,other=exitFirst?second:first;
+  const otherGeneration=other.record.generation,otherRevision=other.record.tpRevision;
+  const orderCount=r.orders.length;
+  r.sendHook=o=>{
+    if(o.Side==='S' && o.Type==='L') {
+      assert.equal(o.Account,target.account);
+      assert.equal(o.Symbol,target.symbol);
+      assert.equal(o.Share,Math.floor(target.shares/2));
+      r.position(target.account,target.symbol,target.shares-o.Share,target.average);
+      o.Open=0;
+    }
+  };
+  r.quote(target.symbol,target.average+1,target.average+1.02,target.average+1);
+  r.execute(target.alert.Script);
+  for(let tick=0;tick<4;tick++) r.tick();
+  const created=r.orders.slice(orderCount);
+  assert.equal(created.filter(o=>o.Type==='L').length,1);
+  const stop=created.find(o=>o.Type==='SLP');
+  assert(stop);
+  assert.equal(stop.Share,target.shares/2);
+  assert.equal(target.record.exitPending,0);
+  assert.equal(other.stop.canceled,undefined);
+  assert.equal(other.record.generation,otherGeneration);
+  assert.equal(other.record.tpRevision,otherRevision);
+  assert.equal(r.alerts.get(other.alert.Name),other.alert);
+  assert.equal(r.symbol,'UNRELATED');
+});
+
+for(const label of ['Set Auto Stop','Set Take Profit','Set Auto Stop BE 1/1','Sell 1/2 Ask','Cancel All','GTFO']) {
+  test('multiple longs: '+label+' only changes the selected trade',()=>{
+    const {r,first,second}=twoProtectedLongs();
+    const beforeOrders=r.orders.length,beforeCancels=r.cancels.length;
+    const secondGeneration=second.record.generation,secondRevision=second.record.tpRevision;
+    r.select(first.account,first.symbol);
+    r.run(label);
+    for(let tick=0;tick<4;tick++) r.tick();
+    assert(r.orders.slice(beforeOrders).every(o=>o.Account===first.account && o.Symbol===first.symbol));
+    assert(r.cancels.slice(beforeCancels).every(c=>c.account===first.account && c.symbol===first.symbol));
+    assert.equal(second.stop.canceled,undefined);
+    assert.equal(second.record.generation,secondGeneration);
+    assert.equal(second.record.tpRevision,secondRevision);
+    assert.equal(r.alerts.get(second.alert.Name),second.alert);
+    assert.equal(second.record.lastStop,19.5);
+  });
+}
+
+test('multiple longs: a late fill resizes one stop without replacing the other trade protection',()=>{
+  const {r,first,second}=twoProtectedLongs();
+  const revision=second.record.tpRevision,orderCount=r.orders.length;
+  r.position(first.account,first.symbol,first.shares+40,10.1);
+  for(let tick=0;tick<4;tick++) r.tick();
+  const created=r.orders.slice(orderCount);
+  assert(created.length>0);
+  assert(created.every(o=>o.Account===first.account && o.Symbol===first.symbol));
+  assert.equal(created.at(-1).Share,first.shares+40);
+  assert.equal(second.stop.canceled,undefined);
+  assert.equal(second.record.tpRevision,revision);
+  assert.equal(r.alerts.get(second.alert.Name),second.alert);
+});
+
+test('multiple longs: a confirmed flat trade cleans up only its own TP and state',()=>{
+  const {r,first,second}=twoProtectedLongs();
+  r.position(first.account,first.symbol,0);
+  for(let tick=0;tick<4;tick++) r.tick();
+  assert.equal(first.record.active,0);
+  assert.equal(r.alerts.has(first.alert.Name),false);
+  assert.equal(second.record.active,1);
+  assert.equal(second.stop.canceled,undefined);
+  assert.equal(r.alerts.get(second.alert.Name),second.alert);
+});
+
+test('multiple longs: LOAD CFG retains both records, stops and take profit alerts',()=>{
+  const {r,first,second}=twoProtectedLongs();
+  const count=r.orders.length;
+  r.run('Set Global Variables');
+  for(let tick=0;tick<4;tick++) r.tick();
+  assert.equal(r.ctx.$singlePositionGuard,1);
+  for(const trade of [first,second]) {
+    assert.equal(r.state(trade.account,trade.symbol),trade.record);
+    assert.equal(trade.stop.canceled,undefined);
+    assert.equal(r.alerts.get(trade.alert.Name),trade.alert);
+  }
+  assert.equal(r.orders.length,count);
+});
+
+test('Mac order observer model preserves unknown, working, pending and exact exclusion states',()=>{
+  const r=runtime(),observe=r.ctx.MacWorkingOrderState;
+  assert.equal(observe('LIVE','AAA','B',0),0);
+  assert.equal(observe('LIVE','AAA','BUY',0),-1);
+  assert.equal(observe('MISSING','AAA','B',0),-1);
+  r.workingOrderHistoryCurrent=false;
+  assert.equal(observe('LIVE','AAA','B',0),-1);
+  r.workingOrderHistoryCurrent=true;
+  r.unavailableOrderBooks.add('LIVE|AAA');
+  assert.equal(observe('LIVE','AAA','B',0),-1);
+  r.unavailableOrderBooks.clear();
+  const stop=object({Account:'LIVE',Symbol:'AAA',Side:'B',Open:100,Oid:101,RefNum:7});
+  r.orders.push(stop);
+  assert.equal(observe('LIVE','AAA','B',0),1);
+  assert.equal(observe('LIVE','AAA','B',stop),0);
+  assert.equal(observe('LIVE','AAA','S',stop),-1);
+  assert.equal(observe('LIVE','AAA','B',r.ctx.NewOrderObj()),-1);
+  const pending=object({Account:'LIVE',Symbol:'AAA',Side:'B',Open:50,RefNum:7});
+  r.pendingOrders.push(pending);
+  assert.equal(observe('LIVE','AAA','B',stop),1);
+  pending.Open=0;
+  const duplicate=object({Account:'LIVE',Symbol:'AAA',Side:'B',Open:25,Oid:102,RefNum:7});
+  r.orders.push(duplicate);
+  assert.equal(observe('LIVE','AAA','B',stop),1);
+  duplicate.Open=0;
+  assert.equal(observe('LIVE','AAA','B',stop),0);
+  duplicate.Open=-1;
+  assert.equal(observe('LIVE','AAA','B',stop),-1);
+});
+
+if(macOrderObserver) {
+  for(const unknown of [false,true]) test('multiple longs: Mac TP waits for '+(unknown?'unknown':'open')+' SELL closure while the other trade remains protected',()=>{
+    const {r,first,second}=twoProtectedLongs();
+    const count=r.orders.length;
+    if(unknown) r.unavailableOrderBooks.add('LIVE|AAA');
+    else r.cancelHook=()=>{};
+    r.quote(first.symbol,first.average+1,first.average+1.02,first.average+1);
+    r.execute(first.alert.Script);
+    assert.equal(r.orders.length,count);
+    assert.equal(first.record.tpCancelPending,1);
+    assert.equal(first.record.deferredTp,1);
+    for(let tick=0;tick<3;tick++) r.tick();
+    assert.equal(r.orders.length,count);
+    assert.equal(second.stop.canceled,undefined);
+    assert.equal(r.alerts.get(second.alert.Name),second.alert);
+    r.unavailableOrderBooks.clear();
+    r.cancelHook=null;
+    first.stop.Open=0;
+    r.sendHook=o=>{
+      if(o.Type==='L' && o.Side==='S') {
+        r.position(first.account,first.symbol,first.shares-o.Share,first.average);
+        o.Open=0;
+      }
+    };
+    for(let tick=0;tick<4;tick++) r.tick();
+    assert.equal(r.orders.slice(count).filter(o=>o.Type==='L').length,1);
+    assert.equal(first.record.exitPending,0);
+    assert.equal(first.record.tpCancelPending,0);
+    assert.equal(second.stop.canceled,undefined);
+    assert.equal(r.alerts.get(second.alert.Name),second.alert);
+  });
+
+  test('multiple longs: Mac unknown replacement cancellation preserves both existing stops and TP alerts',()=>{
+    const {r,first,second}=twoProtectedLongs();
+    const count=r.orders.length,firstRevision=first.record.tpRevision;
+    r.select(first.account,first.symbol);
+    r.unavailableOrderBooks.add('LIVE|AAA');
+    r.run('Buy MIB Bid SL');
+    assert.equal(r.orders.length,count);
+    assert.equal(first.stop.canceled,undefined);
+    assert.equal(first.record.tpRevision,firstRevision);
+    assert.equal(r.alerts.get(first.alert.Name),first.alert);
+    assert.equal(second.stop.canceled,undefined);
+    assert.equal(r.alerts.get(second.alert.Name),second.alert);
+  });
+}
+
 // Syntax-check all mapped scripts after translating native DAS statements.
 for(const f of new Set(scripts.values())) new vm.Script('(function(){'+translate(fs.readFileSync(path.join(root,f),'utf8'))+'})()',{filename:f});
 console.log(`${count} trade-isolation regression scenarios passed; ${scripts.size} hotkeys parsed.`);
+if(filter && count===0 && failures.length===0) throw new Error('No tests matched --filter');
+if(failures.length) { console.error(JSON.stringify(failures,null,2)); process.exitCode=1; }
