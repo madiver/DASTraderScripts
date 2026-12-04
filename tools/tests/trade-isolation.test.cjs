@@ -39,6 +39,9 @@ function translate(s) {
 }
 function runtime() {
   const r = {accounts:new Set(), positions:new Map(), quotes:new Map(), alerts:new Map(), orders:[], cancels:[], logs:[],
+    locates:new Map(), locateRequests:[], locateReads:0, locateHook:null, locatedHook:null,
+    primaryInputs:{share:0,autolocatemaxprice:0,autolocateroute:''},
+    secondaryInputs:{share:0,autolocatemaxprice:0,autolocateroute:''},
     missing:new Set(), waitHook:null, sendHook:null, cancelHook:null, account:'LIVE', symbol:'AAA', secondary:null,
     ignoreStrictRefFilter:true, workingOrderHistoryCurrent:true, unavailableOrderBooks:new Set(), pendingOrders:[],
     seconds:36000, waits:[], montageQuotes:new Map(), calls:{window:0,position:0,quote:0}};
@@ -61,8 +64,27 @@ function runtime() {
         case 'pos':return Math.abs(p?.Share||0); case 'avgcost':return p?.AvgCost||0;
         case 'bid':return q?.Bid||0; case 'ask':return q?.Ask||0; case 'last':return q?.Last||0;
         case 'getcurrpos':return () => r.availableOverride ?? p?.Share ?? 0;
+        case 'located':
+          r.locateReads++;
+          return r.locatedHook ? r.locatedHook(a,s) : r.locates.get(key(a,s)) ?? 0;
+        case 'share':case 'autolocatemaxprice':case 'autolocateroute':
+          return (secondary?r.secondaryInputs:r.primaryInputs)[String(k).toLowerCase()];
+        case 'autolocate': {
+          const input=secondary?r.secondaryInputs:r.primaryInputs;
+          const request={account:a,symbol:s,shares:input.share,route:input.autolocateroute,maxPrice:input.autolocatemaxprice};
+          r.locateRequests.push(request);
+          if(r.locateHook) r.locateHook(request);
+          return 0;
+        }
       }
-    }, set(){throw new Error('Scripts must not switch montage account/symbol');}
+    }, set(_target,name,value) {
+      const property=String(name).toLowerCase();
+      if(!['share','autolocatemaxprice','autolocateroute'].includes(property)) {
+        throw new Error('Scripts must not switch montage account/symbol');
+      }
+      (secondary?r.secondaryInputs:r.primaryInputs)[property]=value;
+      return true;
+    }
   });
   const primary=montage(false), secondary=montage(true);
   const ctx = {
@@ -1748,6 +1770,247 @@ if(macOrderObserver) {
     assert.equal(r.alerts.get(second.alert.Name),second.alert);
   });
 }
+
+// Auto-locate fixtures supply remaining availability separately from the local
+// command return. No real locate request, purchase, or order is made here.
+function enableAutoLocate(r) {
+  r.ctx.$TRSIM='TRSIM';
+  r.run('Set Auto Locate On');
+  r.primaryInputs.share=777;
+}
+
+test('auto-locate presets are explicit and LOAD CFG restores OFF',()=>{
+  const r=runtime();
+  assert.equal(r.ctx.$autoLocate,0);
+  r.run('Set Auto Locate On');r.run('Set Auto Locate On');
+  assert.equal(r.ctx.$autoLocate,1);
+  r.run('Set Auto Locate Off');r.run('Set Auto Locate Off');
+  assert.equal(r.ctx.$autoLocate,0);
+  r.run('Set Auto Locate On');r.run('Set Global Variables');
+  assert.equal(r.ctx.$autoLocate,0);
+  assert.equal(r.locateRequests.length,0);
+  assert.equal(r.orders.length,0);
+});
+
+const shortEntryLabels=[...scripts.keys()].filter(name=>/^Short T/.test(name));
+assert.equal(shortEntryLabels.length,16);
+for(const label of shortEntryLabels) {
+  test('auto-locate OFF preserves '+label+' without querying locates',()=>{
+    const r=runtime();r.run(label);
+    assert.equal(r.locateReads,0);
+    assert.equal(r.locateRequests.length,0);
+    assert.equal(r.orders.length,1);
+    assert.equal(r.orders[0].Side,'SS');
+  });
+  for(const account of ['LIVE','TRSIM']) {
+    test('auto-locate '+label+' uses '+account+' route and restores montage shares',()=>{
+      const r=runtime();enableAutoLocate(r);
+      r.select(account,'AAA');r.position(account,'AAA',0);
+      const previous=40;
+      r.locates.set(account+'|AAA',previous);
+      r.locateHook=request=>r.locates.set(request.account+'|'+request.symbol,previous+request.shares);
+      r.run(label);
+      assert.equal(r.orders.length,1);
+      const order=r.orders[0],request=r.locateRequests[0];
+      assert.equal(r.locateRequests.length,1);
+      assert.deepEqual({...request,maxPrice:undefined},{account,symbol:'AAA',shares:order.Share-previous,route:account==='TRSIM'?'TESTSL':'STG',maxPrice:undefined});
+      assert(request.maxPrice<=0.05);
+      assert(request.maxPrice*request.shares<=15);
+      assert.equal(request.maxPrice,Math.floor(Math.min(0.05,15/request.shares)*10000)/10000);
+      assert.equal(order.Account,account);assert.equal(order.Symbol,'AAA');assert.equal(order.Side,'SS');
+      const baseline=runtime();baseline.select(account,'AAA');baseline.position(account,'AAA',0);baseline.run(label);
+      assert.equal(order.Route,baseline.orders[0].Route);
+      assert.equal(r.primaryInputs.share,777);
+      assert.equal(r.ctx.$tradeActionDepth,0);
+    });
+  }
+  test('auto-locate insufficient availability prevents '+label+' and preserves existing protection',()=>{
+    const r=runtime();r.position('LIVE','AAA',-100);r.run('Set Auto Stop');
+    const stop=r.orders[0],beforeCancels=r.cancels.length;
+    enableAutoLocate(r);
+    r.locateHook=()=>r.locates.set('LIVE|AAA',1);
+    r.run(label);
+    assert.equal(r.orders.length,1);
+    assert.equal(stop.canceled,undefined);
+    assert.equal(r.cancels.length,beforeCancels);
+    assert.equal(r.state('LIVE','AAA').shortWatch,1);
+    assert.equal(r.locateRequests.length,1);
+    assert.equal(r.primaryInputs.share,777);
+    assert.equal(r.ctx.$tradeActionDepth,0);
+    assert(r.logs.some(line=>line.includes('insufficient confirmed locates')));
+  });
+}
+
+for(const scenario of [
+  {last:2,quantity:100,available:0,expected:0.01},
+  {last:0.5,quantity:100,available:0,expected:0.0025},
+  {last:9.999,quantity:100,available:0,expected:0.0499},
+  {last:10,quantity:100,available:0,expected:0.05},
+  {last:100,quantity:300,available:0,expected:0.05},
+  {last:100,quantity:301,available:0,expected:0.0498},
+  {last:100,quantity:500,available:0,expected:0.03},
+  {last:100,quantity:1000,available:900,expected:0.05},
+  {last:0.02,quantity:100,available:0,expected:0.0001}
+]) {
+  test('auto-locate price/budget cap '+JSON.stringify(scenario),()=>{
+    const r=runtime();enableAutoLocate(r);
+    r.ctx.$tier1ShareSize=scenario.quantity;
+    r.quote('AAA',scenario.last,scenario.last+0.01,scenario.last);
+    r.locates.set('LIVE|AAA',scenario.available);
+    r.locateHook=request=>r.locates.set('LIVE|AAA',scenario.available+request.shares);
+    r.run('Short T1 Bid');
+    assert.equal(r.locateRequests.length,1);
+    const request=r.locateRequests[0];
+    assert.equal(request.shares,scenario.quantity-scenario.available);
+    assert.equal(request.maxPrice,scenario.expected);
+    assert(request.maxPrice<=scenario.last*0.005);
+    assert(request.maxPrice<=0.05);
+    assert(request.maxPrice*request.shares<=15);
+    assert.equal(r.orders.length,1);assert.equal(r.orders[0].Share,scenario.quantity);
+  });
+}
+
+for(const last of [0,-1,0.01999,NaN]) {
+  test('auto-locate refuses an unavailable or subminimum Last '+last,()=>{
+    const r=runtime();enableAutoLocate(r);r.quote('AAA',10,10.02,last);
+    r.run('Short T1 Bid');
+    assert.equal(r.locateRequests.length,0);assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+    assert.equal(r.primaryInputs.share,777);assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+}
+
+test('auto-locate refuses a missing quote object before purchasing',()=>{
+  const r=runtime();enableAutoLocate(r);
+  const quote=r.ctx.GetQuoteObj;r.ctx.GetQuoteObj=()=>0;
+  r.run('Short T1 Bid');r.ctx.GetQuoteObj=quote;
+  assert.equal(r.locateRequests.length,0);assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+});
+
+test('auto-locate samples Last after the initial availability query',()=>{
+  const r=runtime();enableAutoLocate(r);
+  r.locatedHook=()=>{r.quote('AAA',2,2.02,2);return r.locateReads===1?0:100;};
+  r.run('Short T1 Bid');
+  assert.equal(r.locateRequests[0].maxPrice,0.01);assert.equal(r.orders.length,1);
+});
+
+test('auto-locate does not exceed the budget for a high-quantity fractional cap',()=>{
+  const r=runtime();enableAutoLocate(r);r.ctx.$tier1ShareSize=1000000;
+  r.run('Short T1 Bid');
+  assert.equal(r.locateRequests.length,0);assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+});
+
+test('auto-locate sufficient existing shares sends no locate request',()=>{
+  const r=runtime();enableAutoLocate(r);r.locates.set('LIVE|AAA',100);
+  r.run('Short T1 Bid');
+  assert.equal(r.locateRequests.length,0);
+  assert.equal(r.orders.length,1);
+  assert.equal(r.orders[0].Share,100);
+});
+
+test('auto-locate unknown initial availability refuses a purchase and short',()=>{
+  const r=runtime();enableAutoLocate(r);r.locates.set('LIVE|AAA',-1);
+  r.run('Short T1 Bid');
+  assert.equal(r.locateRequests.length,0);
+  assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+  assert.equal(r.ctx.$tradeActionDepth,0);
+});
+
+test('auto-locate cached availability and local return cannot release a short early',()=>{
+  const r=runtime();enableAutoLocate(r);
+  const start=r.seconds;
+  r.locateHook=()=>{};
+  r.locatedHook=()=>r.seconds-start<3 ? 0:100;
+  r.waitHook=()=>{if(r.seconds-start<3) assert.equal(r.orders.length,0);};
+  r.run('Short T1 Bid');
+  assert(r.seconds-start>=3);
+  assert.equal(r.locateRequests.length,1);
+  assert.equal(r.orders.length,1);
+});
+
+test('auto-locate a quote above the computed price cap cannot produce a short',()=>{
+  const r=runtime();enableAutoLocate(r);
+  const offeredPrice=0.0501;
+  r.locateHook=request=>{
+    if(offeredPrice<=request.maxPrice) r.locates.set('LIVE|AAA',request.shares);
+  };
+  r.run('Short T1 Bid');
+  assert.equal(r.locateRequests[0].maxPrice,0.05);
+  assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+});
+
+test('auto-locate availability for another account or symbol cannot release this short',()=>{
+  const r=runtime();enableAutoLocate(r);
+  r.locateHook=request=>{
+    r.locates.set('TRSIM|'+request.symbol,request.shares);
+    r.locates.set(request.account+'|BBB',request.shares);
+  };
+  r.run('Short T1 Bid');
+  assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+});
+
+for(const change of ['account','symbol','disabled']) {
+  test('auto-locate aborts when '+change+' changes while waiting',()=>{
+    const r=runtime();enableAutoLocate(r);
+    r.waitHook=()=>{
+      r.waitHook=null;
+      if(change==='account') r.select('TRSIM','AAA');
+      else if(change==='symbol') r.select('LIVE','BBB');
+      else r.run('Set Auto Locate Off');
+      r.locates.set('LIVE|AAA',100);
+    };
+    r.run('Short T1 Bid');
+    assert.equal(r.locateRequests.length,1);
+    assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+    assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+}
+
+test('auto-locate changed context during native return preserves new montage share input',()=>{
+  const r=runtime();enableAutoLocate(r);
+  r.locateHook=()=>{
+    r.select('TRSIM','BBB');
+    r.primaryInputs.share=321;
+  };
+  r.run('Short T1 Bid');
+  assert.equal(r.primaryInputs.share,321);
+  assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+});
+
+test('auto-locate yields to a queued GTFO without submitting the attempted short',()=>{
+  const r=runtime();enableAutoLocate(r);
+  r.waitHook=()=>{
+    r.waitHook=null;
+    r.run('GTFO');
+  };
+  r.run('Short T1 Bid');
+  assert.equal(r.locateRequests.length,1);
+  assert.equal(r.orders.length,0);
+  assert.equal(r.ctx.$tradeActionDepth,0);
+  assert.equal(r.ctx.GetVar('GTFO_PENDING_ACCOUNT'),'');
+});
+
+for(const phase of ['initial','confirmation']) {
+  test('auto-locate refuses availability returned after deadline during '+phase,()=>{
+    const r=runtime();enableAutoLocate(r);
+    r.locatedHook=()=>{
+      if(phase==='initial' || r.locateReads>1) {r.seconds+=16;return 100;}
+      return 0;
+    };
+    r.run('Short T1 Bid');
+    assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+    assert.equal(r.locateRequests.length,phase==='initial'?0:1);
+    assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+}
+
+test('auto-locate deadline remains bounded across midnight',()=>{
+  const r=runtime();enableAutoLocate(r);r.seconds=86398;
+  r.run('Short T1 Bid');
+  assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+  assert(r.seconds<86415);
+  assert.equal(r.ctx.$tradeActionDepth,0);
+  assert(r.logs.some(line=>line.includes('after fifteen seconds')));
+});
 
 // Syntax-check all mapped scripts after translating native DAS statements.
 for(const f of new Set(scripts.values())) new vm.Script('(function(){'+translate(fs.readFileSync(path.join(root,f),'utf8'))+'})()',{filename:f});

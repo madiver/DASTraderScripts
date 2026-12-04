@@ -80,6 +80,7 @@ $msg =
 "hijackProtection: " + $hijackProtection + "\n" +
 "applyLiveGuardsToSim: " + $applyLiveGuardsToSim + "\n" +
 "singlePositionGuard: " + $singlePositionGuard + "\n" +
+"autoLocate: " + GetVar("autoLocate") + " (0.5% of Last; max $0.05/share, $15/request; STG live / TESTSL SIM)\n" +
 "useAutoStop: " + $useAutoStop + "\n" +
 "useTakeProfit: " + $useTakeProfit + "\n" +
 "resetStopOnCancel: " + $resetStopOnCancel + "\n\n" +

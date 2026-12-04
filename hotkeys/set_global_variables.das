@@ -54,6 +54,7 @@ $pegToBid                 = 0;     // 1=use bid for BE limit sells when applicab
 $hijackProtection         = 0;     // 0=disabled by default; 1=enable position-size hijack protection
 $applyLiveGuardsToSim     = 0;     // 1=apply live-only guards (hijack, rehab) in SIM
 $singlePositionGuard      = 1;     // 1=one automated long per account; manual shorts are independent
+$autoLocate               = 0;     // 1=auto-locate before shorts: 0.5% of Last, max $0.05/share and $15/request
 
 $useAutoStop = "Yes";
 $useTakeProfit = "Yes";

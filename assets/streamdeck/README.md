@@ -5,6 +5,34 @@ importable Stream Deck profile. Profiles live outside Git. Configure button
 shortcuts from [keymap.yaml](../../keymap.yaml) after installing the matching DAS
 hotkey map; the receipt does not install buttons on another machine.
 
+## Automatic short-locate toggle
+
+The new page 5 AL OFF / AL ON control uses row 1, column 6 (`5,0`), default OFF.
+It selects explicit `Set Auto Locate Off` / `Set Auto Locate On` presets with
+`Ctrl+Alt+Win+F5` / `F6`; Mac uses Control+Option+Command. Enabled states are
+OFF and ON, labeled `AL / OFF` and `AL / ON` on two lines. The locate routes
+are STG live and TESTSL SIM; these do not change the execution route selector. The source cap is the minimum of 0.5% of current Last,
+$0.05/share, and $15 divided by the missing shares, floored to $0.0001/share.
+
+Windows uses display-only reset group 5 and Mac group 4, state 0. LOAD CFG
+resets the toggle alongside each profile's existing configuration controls.
+The control cycles independently and does not synchronize unrelated buttons.
+It reuses the **TP ON/OFF** toggle's exact embedded backgrounds and centered
+12-point font styling, so it introduces no external image dependency. OFF is
+green as the default (index 0), and ON is red, as requested.
+SIM GUARDS follows the same default-green convention: OFF text is green and
+ON text is red in both profiles; its hotkeys and selected state are preserved.
+
+See [the installation receipt](auto-locate-installation.json) for profile paths,
+backups, and activation evidence. Both manifests were installed with the toggle
+OFF. The agent did not compile or load a hotkey map; the user subsequently tested
+the Windows keymap in SIM and confirmed that unhiding TESTSL resolved its route
+error. Install the matching keymap before using the button on another host. Set **Short Locate → Configure → Single Locate Max Cost$ = 15** in
+each platform for the fee-inclusive limit, and qualify native MacDAS host
+support before relying on the Mac flow.
+See [the user guide](../../USERGUIDE.md#automatic-short-locates) for purchase,
+timeout, and abort behavior. No live locate or order was used for verification.
+
 ## Offset toggle backgrounds
 
 - `bid-offset-green.png`: green microchip outline for BID OFFSET.

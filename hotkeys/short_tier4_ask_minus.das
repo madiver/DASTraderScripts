@@ -70,6 +70,13 @@ if (Ask <= 0) {
     return;
 }
 
+// Locate before canceling existing protection or sending the short.
+ExecHotkey("Ensure Short Locates");
+if ($shortLocateReady != 1) {
+    ExecHotkey("End Trade Action");
+    return;
+}
+
 // Remove current-symbol orders so an older order cannot conflict with entry.
 $scopedAccountObj = GetAccountObj($myAcc);
 if (!IsObj($scopedAccountObj)) {

@@ -1,0 +1,91 @@
+{
+  "updated_at": "2026-12-04T11:51:03.303471+00:00",
+  "page": 5,
+  "cell": "5,0",
+  "default": "OFF",
+  "locate_routes": {
+    "live": "STG",
+    "sim": "TESTSL"
+  },
+  "shortcuts": {
+    "off": "Ctrl+Alt+Win+F5",
+    "on": "Ctrl+Alt+Win+F6",
+    "mac_modifiers": "Control+Option+Command"
+  },
+  "profiles": {
+    "windows": {
+      "target": "/Volumes/[C] Windows Trade Station.hidden/Users/mark/AppData/Roaming/Elgato/StreamDeck/ProfilesV3/745FB1B7-C443-4B86-A3A6-2D00992981F7.sdProfile/Profiles/BE407EE5-89B3-42DB-891F-A3BDB837E0D8/manifest.json",
+      "sha256_before": "641b8d741d3955dc49d20f8b9716ca6dc82abeedeedc1ec549eaf0267a0433a0",
+      "staged": "/Users/markbennett/.codex/visualizations/2026/10/22/01a16545-d248-77f2-b4c3-7504f26bebc4/autolocate-2026-12-04/windows/page5-staged.json",
+      "reset_group": "5",
+      "reset_state": 0,
+      "state": "installed-default-off",
+      "backup": "/Users/markbennett/.codex/visualizations/2026/10/22/01a16545-d248-77f2-b4c3-7504f26bebc4/autolocate-2026-12-04/windows/page5-install-backup.json",
+      "sha256_installed": "168644276f429cef07a9bb3c5851921bf21ceb1103f34637f4cfad4740c30a9d",
+      "style_reference": "Take Profit at 4,0 on page 5",
+      "revision_backup": "/Users/markbennett/.codex/visualizations/2026/10/22/01a16545-d248-77f2-b4c3-7504f26bebc4/autolocate-2026-12-04/windows/page5-before-default-green.json",
+      "sim_guards_color_backup": "/Users/markbennett/.codex/visualizations/2026/10/22/01a16545-d248-77f2-b4c3-7504f26bebc4/autolocate-2026-12-04/windows/page5-before-sim-guards-green-default.json"
+    },
+    "mac": {
+      "target": "/Users/markbennett/Library/Application Support/com.elgato.StreamDeck/ProfilesV3/2E27CB50-2774-4BB1-8A96-9BA319304837.sdProfile/Profiles/0F414D16-338E-464C-9B75-DC522E4B540F/manifest.json",
+      "sha256_before": "86f47d27d0c7973994bc9420ad1d0f9a522665138fddf5d5880063aecadd196e",
+      "staged": "/Users/markbennett/.codex/visualizations/2026/10/22/01a16545-d248-77f2-b4c3-7504f26bebc4/autolocate-2026-12-04/mac/page5-staged.json",
+      "reset_group": "4",
+      "reset_state": 0,
+      "state": "installed-default-off",
+      "backup": "/Users/markbennett/.codex/visualizations/2026/10/22/01a16545-d248-77f2-b4c3-7504f26bebc4/autolocate-2026-12-04/mac/page5-install-backup.json",
+      "sha256_installed": "b0d67b3b9e07bd9ad1001660c47a6628bfa8db18525aa47c96f6ebae6a7359a2",
+      "style_reference": "Take Profit at 4,0 on page 5",
+      "revision_backup": "/Users/markbennett/.codex/visualizations/2026/10/22/01a16545-d248-77f2-b4c3-7504f26bebc4/autolocate-2026-12-04/mac/page5-before-default-green.json",
+      "sim_guards_color_backup": "/Users/markbennett/.codex/visualizations/2026/10/22/01a16545-d248-77f2-b4c3-7504f26bebc4/autolocate-2026-12-04/mac/page5-before-sim-guards-green-default.json"
+    }
+  },
+  "activation": {
+    "macdas_native_qualification": "Computed Montage price/route setters patched and STG/TESTSL offline checks passed. Full workflow remains unqualified: native server-backed Montage.Located and actual keyboard-to-helper runtime path still pending in the MacDAS Main Development chat; continuation explicitly requested. Installed app untouched.",
+    "trading_actions_performed": false,
+    "total_cost_qualification": "Shared formula limits rate times requested quantity. User confirmed Windows native Single Locate Max Cost$ set to15; no paid/native locate order exercised. Mac native configuration and actual helper-chain qualification still pending.",
+    "required_native_setting": {
+      "window": "Short Locate",
+      "configuration": "Single Locate Max Cost$",
+      "required_value": 15,
+      "windows_key": "WNDSHORTLOCATE:LocMaxCostLmt",
+      "windows_observed_value": 0,
+      "user_confirmation": "2026-12-04: user confirmed saving15 in Windows DAS Short Locate Configure",
+      "purpose": "fee-inclusive per-request limit, including route minimum and service fees; no script setter",
+      "windows_persisted_file_readback": "0"
+    },
+    "sim_route_prerequisite": "Short Locate Configure Hide TESTSL must be unchecked for SIM automatic route selection.",
+    "hotkeys_installed_by_agent": false,
+    "windows_hotkey_activation": "User compiled/tested the new Windows keymap in SIM and confirmed unhiding TESTSL resolved the route error; no fill or fee outcome claimed.",
+    "mac_hotkey_activation": "Not installed or qualified by this task."
+  },
+  "verification": {
+    "source": "Shared helper and preset files identical on Windows and Mac; all 16 short-entry sources call the helper.",
+    "regressions": "981 Windows and 984 Mac trade-isolation scenarios passed, including 94 automatic-locate cases. All 33 Mac swap-runner tests passed.",
+    "profiles": "Both manifests read back: AL added at5,0 defaultOFF, green OFF/red ON with TP icons/font. SIM GUARDS at2,2 intentionally changed text colors to greenOFF/redON; original hotkeys/state and all other actions/page metadata preserved. At profile installation, Mac Stream Deck relaunched and Windows Stream Deck was stopped. The agent pressed no buttons; user testing occurred afterward.",
+    "macdas_native": "21 offline checks passed. One historical evidence-hash check failed identically on baseline/candidate. With native single-request cost15, form accepts14.90 and rejects15.00 or above without reducing quantity. This is offline evidence, not broker or installed-app qualification.",
+    "windows_sim_route": "2026-12-04: user reported Training account must use TESTSL locate route and confirmed Hide TESTSL was the cause; unhiding TESTSL resolved it. No locate/order executed by the agent; no script changes for this issue."
+  },
+  "price_policy": {
+    "reference": "current Last at locate request",
+    "stock_price_fraction": 0.005,
+    "maximum_price_per_share": 0.05,
+    "maximum_request_cost": 15,
+    "rounding": "floor cap to $0.0001/share"
+  },
+  "appearance": {
+    "titles": [
+      "AL\nOFF",
+      "AL\nON"
+    ],
+    "default": "OFF",
+    "off_color": "#00ff00",
+    "on_color": "#ff0000",
+    "style": "TP icons and centered 12-point font; green OFF at index0 (default), red ON at index1"
+  },
+  "sim_guards_colors": {
+    "OFF": "green (default)",
+    "ON": "red",
+    "hotkeys_and_state": "preserved"
+  }
+}

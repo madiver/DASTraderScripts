@@ -338,6 +338,18 @@
   scriptPath: hotkeys/take_profit_executor.das
 
 # Utilities & toggles
+- id: ensure_short_locates
+  key:
+  label: Ensure Short Locates
+  scriptPath: hotkeys/ensure_short_locates.das
+- id: set_auto_locate_off
+  key: Alt+Ctrl+Win+F5
+  label: Set Auto Locate Off
+  scriptPath: hotkeys/set_auto_locate_off.das
+- id: set_auto_locate_on
+  key: Alt+Ctrl+Win+F6
+  label: Set Auto Locate On
+  scriptPath: hotkeys/set_auto_locate_on.das
 - id: select_primary_order_entry
   key: Alt+Ctrl+Win+1
   label: Select Primary Order Entry

@@ -6,7 +6,9 @@
     "TODO.md",
     "USERGUIDE.md",
     "assets/streamdeck/README.md",
+    "assets/streamdeck/auto-locate-installation.json",
     "assets/streamdeck/entry-timeout-installation.json",
+    "assets/streamdeck/load-cfg-installation.json",
     "hotkeys/buy_25_ask_plus_sl.das",
     "hotkeys/buy_25_ask_sl.das",
     "hotkeys/buy_25_bid_plus_sl.das",
@@ -24,8 +26,13 @@
     "hotkeys/buy_mib_bid_plus_sl.das",
     "hotkeys/buy_mib_bid_sl.das",
     "hotkeys/clear_trade_state.das",
+    "hotkeys/ensure_short_locates.das",
     "hotkeys/invalidate_trade_alerts.das",
     "hotkeys/load_trade_context.das",
+    "hotkeys/set_auto_locate_off.das",
+    "hotkeys/set_auto_locate_on.das",
+    "hotkeys/set_auto_stop.das",
+    "hotkeys/set_auto_stop_be_scale_1_1.das",
     "hotkeys/set_global_variables.das",
     "hotkeys/set_long_entry_timeout_10.das",
     "hotkeys/set_long_entry_timeout_15.das",
@@ -35,6 +42,7 @@
     "hotkeys/set_short_entry_timeout_15.das",
     "hotkeys/set_short_entry_timeout_30.das",
     "hotkeys/set_short_entry_timeout_indef.das",
+    "hotkeys/set_take_profit.das",
     "hotkeys/short_tier1_ask.das",
     "hotkeys/short_tier1_ask_minus.das",
     "hotkeys/short_tier1_bid.das",
@@ -52,16 +60,12 @@
     "hotkeys/short_tier4_bid.das",
     "hotkeys/short_tier4_bid_minus.das",
     "hotkeys/show_config.das",
+    "hotkeys/swap_internal.das",
     "hotkeys/timer_entry_handler.das",
     "hotkeys/timer_short_stop_handler.das",
     "keymap.yaml",
-    "tools/tests/trade-isolation.test.cjs",
-    "hotkeys/set_auto_stop.das",
-    "hotkeys/set_auto_stop_be_scale_1_1.das",
-    "hotkeys/set_take_profit.das",
-    "assets/streamdeck/load-cfg-installation.json",
-    "hotkeys/swap_internal.das",
-    "tools/tests/swap-internal.test.cjs"
+    "tools/tests/swap-internal.test.cjs",
+    "tools/tests/trade-isolation.test.cjs"
   ],
   "details": {
     "assets/streamdeck/entry-timeout-installation.json": {
@@ -141,8 +145,8 @@
       "sha256": "5392d860500bf63b1adf0f0ff5b1a7f6d739cbec7e68d52fa3e80f826075fb14"
     },
     "hotkeys/set_global_variables.das": {
-      "reason": "Independent long/short no-fill entry timeout implementation; retained graph has not been re-extracted/merged for this change.",
-      "sha256": "607088900da7c7f6295954c7de9e38dcf7345f19186ac8c893368c82d67bbe62"
+      "reason": "Independent long/short no-fill entry timeout implementation; retained graph has not been re-extracted/merged for this change. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "03ee0b7fc095e6950f6dc7a4ac4b360ba33e291efadd074ce8feb913318f2fd5"
     },
     "hotkeys/set_long_entry_timeout_10.das": {
       "reason": "Independent long/short no-fill entry timeout implementation; retained graph has not been re-extracted/merged for this change.",
@@ -177,72 +181,72 @@
       "sha256": "1775b00895d95fb5d8eb69f67b6d56ce0b1237838429a4a508faea6c4e38502e"
     },
     "hotkeys/short_tier1_ask.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "bed1cc6256f8a630cf72a7dd540369dc4852ec5bd394cc30cc32aff6b4923b04"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "8a5a652c029cc8890012281755a69916321fcd393f3dfd0e2714e39ea5749109"
     },
     "hotkeys/short_tier1_ask_minus.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "f73ba8d19794150209644658c8dd4cb4c5e8b8dc135b9f749f328619b9d6b79d"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "10cc0c3f7f4de5cd307ea95c19d4fe4d775cc9b0b876fef5f075e7684ca7b253"
     },
     "hotkeys/short_tier1_bid.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "6b2fef4a25349be8daf9fcbc1da31b42a3ca0ac418258f9d4229cb645444468e"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "524a9248c18b866e1a8bc18451a640f8ba7ec000510719abc5be41d8d89547dd"
     },
     "hotkeys/short_tier1_bid_minus.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "a32612929e6f270695bc8a815881bcb450fd990a49a4375ce21c0dcc6895378c"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "f9555245abc813d7e2c0e6be5bd57992bfedad6f4acdf83fe74e2ccf0db29ed2"
     },
     "hotkeys/short_tier2_ask.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "d6d65e7075a8f68274a24f8ce2df348dcc18e11500af342c993593a9db9757ba"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "5bd8bea775c83578870b2dc0d65021a3f40ccb145151cb8f7aecd9e7d9eacd29"
     },
     "hotkeys/short_tier2_ask_minus.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "64f05c75aaef966c58d904b8fddca5459096f318f16a1033c477edd7fbe42a8e"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "12db7717230cd9c33addefd65580578ebb4e188130255e136bca81579fb39c71"
     },
     "hotkeys/short_tier2_bid.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "086dab17947f75ed36d9c0edf8ef79a5d95583f421de39fa594eddbb79d7c0e5"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "48f926803a1e45a7059bf46208c97a19d431799b9ebbf354a6534d4d644cbb5d"
     },
     "hotkeys/short_tier2_bid_minus.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "62cb13f9ba54c9736e910b19a1da8a64f2825b034cf73c581bb25d182ddd7876"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "5f4dd85128c35b54db061f82853016c65686e9c20cc8dfe748e1308bb720b801"
     },
     "hotkeys/short_tier3_ask.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "fdbbe607d346b017d6f0f57f924baee71cf75d1f6a8022a6cc489d9a10e3d476"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "f376eae5fc3091e1f0f8c88aee0ba3c58d93c741b744ec71cf8da1723e119f39"
     },
     "hotkeys/short_tier3_ask_minus.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "3ca365ebd59c1bbf1cbbd8e0366b446414a5d3b651d73b9b84a1021c5ac284f3"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "9a1b63850b227d892c676e934dbdf579b8d0e0df387e38925f8b80f00b48050f"
     },
     "hotkeys/short_tier3_bid.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "8596188f2f171ed06e0b181ba2c899a556dc395312a27b7cb10261ed72bb8f49"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "c5c3a3fa586f3ac12ff36035914ded7c1a9e9d4423986c25ed2286d4d0ec159e"
     },
     "hotkeys/short_tier3_bid_minus.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "be404850ebab0bf05ce7be5cefab173a6f3ca93394e954a5d8de4e16ae4c96fd"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "ce6a80ce41e2d56a9a19f7f6d6aefaaaedb5d7b5cecee02911e57b1f1e21b60c"
     },
     "hotkeys/short_tier4_ask.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "fd938d93532d9ac770e85c19b14746692725499f8052ce76fb7bf88eca31b5d5"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "4fa95f50e72a9251d264307d50446be9acac256b57d243549e0f70aa793b7b63"
     },
     "hotkeys/short_tier4_ask_minus.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "b235497949786d9132cbf3608321f69f17b14b30337c6e332295ba580a1b8540"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "997e853d08248b1eb73a26c4b785ae7aedf8c9ae448b25aeccfce24428817ac1"
     },
     "hotkeys/short_tier4_bid.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "cbe3d85178116945554bbdb78486441001be0b12f0acc20fcf82bd7c7dc858af"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "5e48f9706116c6e9a749383cfd196140a459b525b2ce06308dbdc3d2fbab7b50"
     },
     "hotkeys/short_tier4_bid_minus.das": {
-      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge.",
-      "sha256": "6f1a39ecd04ad323415106532480ac37fb82309796568a8db4796e542121c577"
+      "reason": "Rejected-short pending-state reconciliation fix and regression/documentation update; requires fresh DAS/test extraction and semantic merge. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "93647e4b9aad9c2ab0698f974bf01254db4a6a1eb3f1afef68f613f4567c65c4"
     },
     "hotkeys/show_config.das": {
-      "reason": "Independent long/short no-fill entry timeout implementation; retained graph has not been re-extracted/merged for this change.",
-      "sha256": "ec732c24e2cf00935c642db0d966cc6b9acb46707d5a6f54e1650276778cdb56"
+      "reason": "Independent long/short no-fill entry timeout implementation; retained graph has not been re-extracted/merged for this change. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "328d957548ecbaa921e125cacc29f08fc26229a6704df9e015aa6c4f55527d09"
     },
     "hotkeys/timer_entry_handler.das": {
       "reason": "Independent long/short no-fill entry timeout implementation; retained graph has not been re-extracted/merged for this change.",
@@ -253,28 +257,28 @@
       "sha256": "18b56bfb642962b64b8ced24ec01937b3003586f8c5097427f0ae97fb68547ca"
     },
     "keymap.yaml": {
-      "reason": "Independent long/short no-fill entry timeout implementation; retained graph has not been re-extracted/merged for this change.",
-      "sha256": "25185828a5b739eacd0c1d985118352497670c83404e87392ed8c84f45048071"
+      "reason": "Independent long/short no-fill entry timeout implementation; retained graph has not been re-extracted/merged for this change. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "4bb5c8cdb669033df410cb146ca7bf3d9881663db43541262f075fe74609d0d2"
     },
     "README.md": {
       "reason": "2026-10-30 Stream Deck timeout reset-group repair and current local installation verification; semantic extraction/merge remains pending.",
       "sha256": "5b20011b7afb95008a965fb98f18ad826c121ec85a14a9478c19bd1499dcbfbf"
     },
     "tools/tests/trade-isolation.test.cjs": {
-      "reason": "Windows protection price validation and invalid-input retry suppression with regression coverage; fresh DAS/test extraction and semantic documentation merge pending. 2026-11-23 shared Windows/Mac test runner repair and independent multi-long stop/TP coverage; test AST extraction and evidence merge pending.",
-      "sha256": "5302e9ad2bdd4b9f038df22d65041699cb7c29bc1ae1b925e2ac0150292f19df"
+      "reason": "Windows protection price validation and invalid-input retry suppression with regression coverage; fresh DAS/test extraction and semantic documentation merge pending. 2026-11-23 shared Windows/Mac test runner repair and independent multi-long stop/TP coverage; test AST extraction and evidence merge pending. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "9e3a2b7bab98be52ed7bdb8d0161974acf94d5b34d063b86fbfa58dd811811cb"
     },
     "USERGUIDE.md": {
-      "reason": "Windows protection price validation and invalid-input retry suppression with regression coverage; fresh DAS/test extraction and semantic documentation merge pending. LOAD CFG resets on physical and Virtual Stream Deck pages 1\u20135; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending. 2026-12-01 document required montages and optional companion windows; semantic extraction and evidence merge pending.",
-      "sha256": "2fae000e3bd439c0475aeb859c28986eaae2e81812c290af2dd6d30534de7269"
+      "reason": "Windows protection price validation and invalid-input retry suppression with regression coverage; fresh DAS/test extraction and semantic documentation merge pending. LOAD CFG resets on physical and Virtual Stream Deck pages 1\u20135; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending. 2026-12-01 document required montages and optional companion windows; semantic extraction and evidence merge pending. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending. User-confirmed Hide TESTSL SIM auto-locate prerequisite; semantic extraction pending.",
+      "sha256": "4eb48344d879e01ac0f0dbb6e7c18647d9f8c4902c8b785b6dad9bb4a90d91c4"
     },
     "TODO.md": {
       "reason": "2026-10-29 documentation review against current scripts, bindings, defaults and installation evidence; semantic extraction/merge not yet refreshed.",
       "sha256": "3726008719f2135c39d2f53183c087171e8bc763efda63b3799ebb2f0e531ee5"
     },
     "assets/streamdeck/README.md": {
-      "reason": "2026-10-30 Stream Deck timeout reset-group repair and current local installation verification; semantic extraction/merge remains pending. LOAD CFG resets on physical and Virtual Stream Deck pages 1\u20135; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending.",
-      "sha256": "f53b952f8780dc7f62409062c0a450cb2ec58ae34e5314ab9bbdf869f29ce526"
+      "reason": "2026-10-30 Stream Deck timeout reset-group repair and current local installation verification; semantic extraction/merge remains pending. LOAD CFG resets on physical and Virtual Stream Deck pages 1\u20135; semantic extraction and merge pending. Page 5 multiplier removed on both profiles; documented deferred LOAD CFG reset on trading pages. Semantic extraction pending. 2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "1b377514ba4eb4f7383102bc0383713ea22d675eb696dde0919c18653870ed2b"
     },
     "hotkeys/clear_trade_state.das": {
       "reason": "Windows protection price validation and invalid-input retry suppression with regression coverage; fresh DAS/test extraction and semantic documentation merge pending.",
@@ -307,13 +311,29 @@
     "tools/tests/swap-internal.test.cjs": {
       "reason": "2026-12-01 regression coverage for all32 window combinations and equal symbols; AST extraction and evidence merge pending.",
       "sha256": "e5581ce8313e28e2272b9cca8d68e9662d5a4c1957ab33e211c3fba2117d51c7"
+    },
+    "assets/streamdeck/auto-locate-installation.json": {
+      "reason": "2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending. User-confirmed Hide TESTSL SIM auto-locate prerequisite; semantic extraction pending.",
+      "sha256": "5549f9026da069100611912788df77339597b1d2e112b710c064ca04ffbfea66"
+    },
+    "hotkeys/ensure_short_locates.das": {
+      "reason": "2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "2af962ec4a13067a2d46f979e0192a6e1e56bf369bcda918f4d7887518aa560c"
+    },
+    "hotkeys/set_auto_locate_off.das": {
+      "reason": "2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "2ea30760babf369b5a708fa5c28d30c27d2114bc1eea6030807dbc2425a352c9"
+    },
+    "hotkeys/set_auto_locate_on.das": {
+      "reason": "2026-12-04 shared automatic short-locate cap/routes, 16 entry call sites, explicit presets and regression/profile documentation; fresh DAS/test extraction and semantic evidence merge pending.",
+      "sha256": "c0b8651a100186d65cef53b935549fcc855108c320104d0f9dfe3ddc47561a9f"
     }
   },
   "last_refresh": "windows-refresh-receipt.json",
   "completed_at": "2026-10-28T02:31:12.127379+00:00",
   "source_head": "aa948053bd61825371385db245babac9809eaf5e",
   "source_hashes_verified": 117,
-  "remaining_scope": "Retained graph/report/HTML predate timeout implementation, documentation review, rejected-short reconciliation and timeout reset-group repair. All pending files require DAS-aware extraction, fresh test extraction and semantic merge; no freshness claim. LOAD CFG default-reset documentation and installation record also await semantic extraction.",
-  "recorded_at": "2026-12-01T04:29:13.392018-06:00",
-  "reviewed_source_head": "021d10ed5784e34cea61251f7d43a5a174e79d5d"
+  "remaining_scope": "Retained graph/report/HTML predate timeout implementation, documentation review, rejected-short reconciliation and timeout reset-group repair. All pending files require DAS-aware extraction, fresh test extraction and semantic merge; no freshness claim. LOAD CFG default-reset documentation and installation record also await semantic extraction. Automatic short-locate source and profile documentation also await extraction.",
+  "recorded_at": "2026-12-04T11:35:47.717118+00:00",
+  "reviewed_source_head": "a3bb7609565dbfd592c7941af7c487cd2e7cceab"
 }

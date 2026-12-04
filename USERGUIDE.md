@@ -460,6 +460,66 @@ The timer arms enabled stop-loss and take-profit protection after actual short
 fills. Verify locate availability, route behavior, and applicable short-sale
 restrictions with the broker.
 
+### Automatic short locates
+
+The new page 5 **AL OFF / AL ON** control uses row 1, column 6 in the Windows
+DAS Trader and MacDAS profiles. It uses TP styling with green OFF (default)
+and red ON, and selects explicit OFF/ON presets. OFF is the
+startup default; **LOAD CFG** restores OFF. Running `Set Global Variables`
+directly resets the flag but does not synchronize the button display.
+
+When ON, all 16 manual short-entry hotkeys check remaining locate availability
+for the montage account and symbol before canceling existing orders. If needed,
+they request only the missing shares through **STG for live** or **TESTSL for
+SIM**. These are locate routes; the execution route remains controlled by the
+existing route selector. Already available shares require no new locate purchase.
+For SIM auto-locates, leave **Short Locate → Configure → Hide TESTSL** unchecked.
+Hiding TESTSL can prevent automatic selection and trigger “Training account must
+use TESTSL locate route!” The user confirmed unhiding it resolved this error on
+Windows. No manual route selection or script change is required for that case.
+
+Immediately before a purchase, the helper reads the symbol's current last-traded
+price and sets `AutoLocateMaxPrice` to the lowest of:
+
+- `Last * 0.005` (0.5% of the share price).
+- `$0.05` per share.
+- `$15 / missing shares` for that one locate request.
+
+The cap is floored to `$0.0001` per share so rounding cannot exceed a limit.
+For a $2 stock and 100 missing shares, the cap is $0.01/share ($1 total).
+For a $20 stock and 500 missing shares, the $15 budget reduces the cap to
+$0.03/share. Already available shares do not consume this request's budget.
+Missing/nonpositive Last or a cap below $0.0001 aborts before a purchase.
+The $15 arithmetic limits quoted rate times requested shares. **Before enabling
+AL ON, set Short Locate → Configure → Single Locate Max Cost$ to 15 in each
+platform.** DAS uses that separate native limit for route minimums and service
+fees, and exposes no script setter. The rate formula alone does not cap those
+charges. The Windows setting was 0 (disabled) when this change was prepared.
+This is a per-request budget, not a daily cumulative locate-fee limit.
+
+A local AutoLocate return does not authorize the short. The helper polls
+remaining availability (which DAS can cache for three seconds) for up to fifteen
+seconds, including the initial query. Native calls can block past that deadline;
+late results abort rather than release the order. Insufficient or unavailable
+locates, a montage account/symbol change, turning OFF, or a queued GTFO aborts
+the attempted short before its cancellation/submission phase. Existing protection
+is retained on that path. There is no partial-size short fallback. An in-flight
+locate purchase can still complete after an abort; inspect Short Locate before
+retrying, and remember that switching OFF does not undo a paid locate.
+
+The explicit hotkeys are `Set Auto Locate Off` (`Ctrl+Alt+Win+F5`) and
+`Set Auto Locate On` (`Ctrl+Alt+Win+F6`); the Mac uses Control+Option+Command
+with F5/F6. Install the complete updated keymap, including the unbound
+`Ensure Short Locates` helper, before activating the buttons. Source regressions
+are offline checks and do not establish broker acceptance or installed native
+MacDAS support. Both profile manifests were installed with the toggle OFF.
+The agent did not compile or load a hotkey map. The user subsequently compiled
+and tested the Windows keymap in SIM, confirming that unhiding TESTSL resolved
+the route error. Native MacDAS support must be ready before using the Mac flow.
+As of this source change, MacDAS still needs server-backed `Montage.Located`
+reads and runtime qualification of the full keyboard-to-helper path. Its native
+agent is implementing those gaps; the installed Mac app has not been qualified.
+
 - `Short T1/T2/T3/T4 Ask/Bid` cancels working orders for the montage symbol, then
   sends an explicit sell-short limit order at the selected quote with no offset for
   `round($tierNShareSize * $qtyMult)` shares. Each hotkey can open a short while
