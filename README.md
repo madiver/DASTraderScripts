@@ -50,7 +50,7 @@ Serious about day trading? You can find me on Discord here:  https://discord.gg/
 Historical rollback checks used `Hotkey-20261015-062456.htk`; that comparison
 is not a claim that the current map or scripts still match it. Later changes
 include signed offsets, short protection, and independent entry timeouts. The
-current canonical map has 118 entries: 99 bound and 19 internal/unbound helpers.
+current canonical map has 122 entries: 103 bound and 19 internal/unbound helpers.
 
 When upgrading from an older coordinator installation, first be flat with no working orders.
 Replace both the hotkey file and the complete Timer Event Script, save the
@@ -200,14 +200,14 @@ node tools/tests/trade-isolation.test.cjs
 node --test tools/tests/account-mode.test.cjs tools/tests/swap-internal.test.cjs tools/tests/public-content.test.cjs
 ```
 
-The current canonical source passes 1,064 trade-isolation scenarios, 28 account-mode
+The current canonical source passes 1,134 trade-isolation scenarios, 28 account-mode
 checks, 33 swap-window checks and three publication/privacy checks. The fixtures
 execute source decisions in memory; they do not connect to DAS, send inquiries or orders, or validate broker execution.
 
 ## Entry timeout selectors
 
 Settings page 5 of both DAS Trader Stream Deck profiles has independent LONG
-TIMEOUT and SHORT TIMEOUT buttons: 10s → 15s → 30s → INDEF → 10s.
+TIMEOUT and SHORT TIMEOUT buttons: 1s → 5s → 10s → 15s → 30s → INDEF → 1s.
 `$longEntryTimeoutSeconds` and `$shortEntryTimeoutSeconds` default to 10;
 0 means indefinite. Each submitted entry captures its setting. Changing a
 selector or loading configuration does not change a pending order's deadline.
@@ -218,10 +218,11 @@ Short entries remain monitored even with automatic stop/TP features off.
 The timer must remain installed and running in both entry modes.
 
 Compile and install the updated canonical keymap before using these buttons.
-Long presets use Ctrl+Alt+Shift+F9–F12; shorts use Ctrl+Alt+F9–F12,
-in the displayed choice order. LOAD CFG resets both DAS defaults and both timeout
-displays to 10s. The Windows reference uses reset-only Toggle Group 5, with sync across
-keys off so LONG and SHORT cycle independently. The Mac reference uses Group 4.
+The new 1s/5s presets use Ctrl+Alt+F1/F2 for longs and Ctrl+Alt+F3/F4
+for shorts. Existing 10s/15s/30s/INDEF shortcuts stay Ctrl+Alt+Shift+F9–F12
+for longs and Ctrl+Alt+F9–F12 for shorts. LOAD CFG resets both defaults and
+displays to 10s using Toggle Group 6, state 2 (zero based), on both platforms.
+Sync across keys stays off so LONG and SHORT cycle independently.
 See the platform-specific [reset mapping](assets/streamdeck/README.md#load-cfg-defaults).
 Button state is maintained by Stream Deck, not read back from DAS. Restarting
 DAS or running Set Global Variables directly does not reset the displays; use

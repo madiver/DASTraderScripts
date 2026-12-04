@@ -263,7 +263,7 @@ test('keymap shortcuts are unique and offset shorts avoid Windows-key combinatio
   assert.equal(offsetShorts,8);
 });
 const buyLabels=[...scripts.keys()].filter(s=>/^Buy .* SL$/.test(s));
-for (const side of ['Long','Short']) for (const seconds of [10,15,30,0]) {
+for (const side of ['Long','Short']) for (const seconds of [1,5,10,15,30,0]) {
   const suffix=seconds ? seconds+'s' : 'INDEF';
   test(side+' timeout selector '+suffix+' only changes its own default',()=>{
     const r=runtime();r.run(`Set ${side} Entry Timeout ${suffix}`);
@@ -292,14 +292,17 @@ test('short no-fill timeout remains active when stop and TP features are off',()
   const entry=r.orders[0];for(let i=0;i<10;i++)r.tick();
   assert.equal(entry.canceled,true);assert.equal(r.orders.length,1);
 });
-for(const seconds of [10,15,30,0]) test('inline no-fill buy yields and retains '+seconds+' second deadline',()=>{
+for(const seconds of [1,5,10,15,30,0]) test('inline no-fill buy yields and retains '+seconds+' second deadline',()=>{
   const r=runtime();r.ctx.$useTimerArming=0;r.ctx.$longEntryTimeoutSeconds=seconds;r.run('Buy MIB Bid SL');
   const entry=r.orders[0],t=r.state('LIVE','AAA');assert.equal(t.entryPending,1);
   assert.equal(entry.canceled,undefined);assert.equal(r.ctx.$tradeActionDepth,0);
   assert.equal(r.waits.length,20);
   const start=t.entryStarted;
-  r.seconds=start+(seconds?seconds-1:40);r.runFile('other scripts/timer.das');assert.equal(entry.canceled,undefined);
-  if(seconds){r.seconds=start+seconds;r.runFile('other scripts/timer.das');assert.equal(entry.canceled,true);}
+  // Inline polling may already span a 1s deadline. Never rewind the model clock.
+  const alreadyExpired=seconds>0 && r.seconds>=start+seconds;
+  r.seconds=Math.max(r.seconds,start+(seconds?seconds-1:40));r.runFile('other scripts/timer.das');
+  assert.equal(entry.canceled,alreadyExpired?true:undefined);
+  if(seconds){r.seconds=Math.max(r.seconds,start+seconds);r.runFile('other scripts/timer.das');assert.equal(entry.canceled,true);}
 });
 const longLabels=[...scripts.keys()].filter(s=>!['Set Auto Stop','Set Auto Stop BE 1/1','Set Take Profit'].includes(s)&&/^Sell |^Set Auto Stop/.test(s));
 for(const label of [...buyLabels,...longLabels]) test(label+' rejects short before cancel/send',()=>{

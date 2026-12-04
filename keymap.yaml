@@ -486,6 +486,14 @@
   scriptPath: hotkeys/resolve_order_route.das
 
 # Independent no-fill entry timeout selectors (0 = indefinite).
+- id: set_long_entry_timeout_1
+  key: Alt+Ctrl+F1
+  label: Set Long Entry Timeout 1s
+  scriptPath: hotkeys/set_long_entry_timeout_1.das
+- id: set_long_entry_timeout_5
+  key: Alt+Ctrl+F2
+  label: Set Long Entry Timeout 5s
+  scriptPath: hotkeys/set_long_entry_timeout_5.das
 - id: set_long_entry_timeout_10
   key: Alt+Ctrl+Shift+F9
   label: Set Long Entry Timeout 10s
@@ -502,6 +510,14 @@
   key: Alt+Ctrl+Shift+F12
   label: Set Long Entry Timeout INDEF
   scriptPath: hotkeys/set_long_entry_timeout_indef.das
+- id: set_short_entry_timeout_1
+  key: Alt+Ctrl+F3
+  label: Set Short Entry Timeout 1s
+  scriptPath: hotkeys/set_short_entry_timeout_1.das
+- id: set_short_entry_timeout_5
+  key: Alt+Ctrl+F4
+  label: Set Short Entry Timeout 5s
+  scriptPath: hotkeys/set_short_entry_timeout_5.das
 - id: set_short_entry_timeout_10
   key: Alt+Ctrl+F9
   label: Set Short Entry Timeout 10s

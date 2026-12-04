@@ -26,7 +26,7 @@ SetVar("SHORT_STOP_TIMER", 0);
 SetVar("SHORT_STOP_BE", 0);
 SetVar("TP_EXPECTED_DIRECTION", 0);
 $entryCooldownSeconds = 1; // inline entry pacing; GetSecond has 1-second resolution
-$longEntryTimeoutSeconds = 10;  // 10, 15, 30, or 0 (indefinite); future long entries
+$longEntryTimeoutSeconds = 10;  // 1, 5, 10, 15, 30, or 0 (indefinite); future long entries
 $shortEntryTimeoutSeconds = 10; // independent no-fill timeout for future shorts
 $HIJACKED_LOCKED = 0;
 $trade_ok = 1;

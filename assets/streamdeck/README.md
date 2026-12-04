@@ -76,11 +76,14 @@ The reference page 5 positions are the same on both platforms:
 | --- | --- | --- | --- | --- |
 | BID OFFSET | Row 1, column 7 | `6,0` | -3, -2, -1, +1, +3 cents | Ctrl+Alt+Shift+Win+6/5/7/8/9 |
 | ASK OFFSET | Row 1, column 8 | `7,0` | -3, -2, -1, +1, +3 cents | Ctrl+Alt+Shift+Win+F6/F5/F7/F8/F9 |
-| LONG TIMEOUT | Row 3, column 7 | `6,2` | 10s, 15s, 30s, INDEF | Ctrl+Alt+Shift+F9/F10/F11/F12 |
-| SHORT TIMEOUT | Row 3, column 8 | `7,2` | 10s, 15s, 30s, INDEF | Ctrl+Alt+F9/F10/F11/F12 |
+| LONG TIMEOUT | Row 3, column 7 | `6,2` | 1s, 5s, 10s, 15s, 30s, INDEF | Ctrl+Alt+F1/F2; Ctrl+Alt+Shift+F9/F10/F11/F12 |
+| SHORT TIMEOUT | Row 3, column 8 | `7,2` | 1s, 5s, 10s, 15s, 30s, INDEF | Ctrl+Alt+F3/F4/F9/F10/F11/F12 |
 
 Use [keymap.yaml](../../keymap.yaml) as the authority if customizing bindings.
-Both timeout controls enable four states and default to 10s. They send explicit
+Both timeout controls enable six states and default to 10s (state 2, zero based).
+Assign them to reset Group 6 on both platforms; the existing display-only
+Group 6 reset also restores BID MULT to 1x. On Mac, use Control+Option for
+Ctrl+Alt and keep Shift where shown. They send explicit
 presets for future entries; they do not change a pending entry's captured deadline.
 Keep their normal cycling independent (`syncAcrossKeys: false` and
 `controlsModeActions: false`).
@@ -105,8 +108,8 @@ selectors' hotkeys as part of those resets. The reference mappings are:
 | --- | --- | --- | --- | --- |
 | BID OFFSET | 3 | 3 | 3 | +$0.01 |
 | ASK OFFSET | 4 | 5 | 2 | -$0.01 |
-| Route, timeouts and feature selectors | 5 | 4 | 0 | AUTOL; both timeouts 10s; Stops/TP/Spread Check ON; Rehab/SIM Guards/Multi-Position/AL OFF |
-| Quantity multiplier | 6 | 6 | 2 | 1× |
+| Route and feature selectors | 5 | 4 | 0 | AUTOL; Stops/TP/Spread Check ON; Rehab/SIM Guards/Multi-Position/AL OFF |
+| Quantity multiplier and entry timeouts | 6 | 6 | 2 | 1×; long/short timeouts 10s |
 | Fixed stop distance on trading pages | 2 | 2 | 3 | $0.50 |
 
 AL uses the settings reset group for its platform, with independent cycling.

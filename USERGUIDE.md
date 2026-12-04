@@ -137,7 +137,7 @@ Sizing and risk limits:
 Order fill polling:
 - `$pollMs`: polling interval in milliseconds.
 - `$maxPolls`: maximum inline buy fill polls before returning to timer monitoring if the order is still open with no fill. It is not the long-entry cancellation deadline.
-- `$longEntryTimeoutSeconds` / `$shortEntryTimeoutSeconds`: independent no-fill entry deadlines captured at submission; presets are 10, 15, 30 seconds and 0 (INDEF). Both default to 10.
+- `$longEntryTimeoutSeconds` / `$shortEntryTimeoutSeconds`: independent no-fill entry deadlines captured at submission; presets are 1, 5, 10, 15, 30 seconds and 0 (INDEF). Both default to 10.
 - Half/quarter long sells use `($maxPolls * $pollMs) / 1000` as their timer-managed exit deadline (default 2 seconds); automatic TP exits use 3 seconds. Native manual covers do not use those deadlines.
 - `$entryCooldownSeconds`: minimum difference between whole-second send timestamps
   for inline entries in the same account/symbol (default `1`; `0` disables it).
@@ -368,10 +368,14 @@ scripts rather than direct invocation.
 | Unbound | `hotkeys/clear_trade_state.das`, `hotkeys/invalidate_trade_alerts.das` | Clean up one closed trade or suspend its automation for a manual cancel/exit. |
 | Unbound | `hotkeys/end_trade_action.das` | Release the trade action lease and process queued GTFO requests. |
 | `Ctrl+Shift+F12` | `hotkeys/swap_internal.das` | Internal Momo symbol swap; invoke through Momo after its checks, not as a direct trading shortcut. |
+| `Alt+Ctrl+F1` | `hotkeys/set_long_entry_timeout_1.das` | Set future long-entry no-fill timeout to 1s. |
+| `Alt+Ctrl+F2` | `hotkeys/set_long_entry_timeout_5.das` | Set future long-entry no-fill timeout to 5s. |
 | `Alt+Ctrl+Shift+F9` | `hotkeys/set_long_entry_timeout_10.das` | Set future long-entry no-fill timeout to 10s. |
 | `Alt+Ctrl+Shift+F10` | `hotkeys/set_long_entry_timeout_15.das` | Set future long-entry no-fill timeout to 15s. |
 | `Alt+Ctrl+Shift+F11` | `hotkeys/set_long_entry_timeout_30.das` | Set future long-entry no-fill timeout to 30s. |
 | `Alt+Ctrl+Shift+F12` | `hotkeys/set_long_entry_timeout_indef.das` | Set future long-entry no-fill timeout to INDEF. |
+| `Alt+Ctrl+F3` | `hotkeys/set_short_entry_timeout_1.das` | Set future short-entry no-fill timeout to 1s. |
+| `Alt+Ctrl+F4` | `hotkeys/set_short_entry_timeout_5.das` | Set future short-entry no-fill timeout to 5s. |
 | `Alt+Ctrl+F9` | `hotkeys/set_short_entry_timeout_10.das` | Set future short-entry no-fill timeout to 10s. |
 | `Alt+Ctrl+F10` | `hotkeys/set_short_entry_timeout_15.das` | Set future short-entry no-fill timeout to 15s. |
 | `Alt+Ctrl+F11` | `hotkeys/set_short_entry_timeout_30.das` | Set future short-entry no-fill timeout to 30s. |
@@ -998,8 +1002,8 @@ have not yet passed that live qualification.
 
 | Order path | Scripted deadline / behavior |
 | --- | --- |
-| Long entry with no observed fill | Captured long timeout: 10s / 15s / 30s / INDEF |
-| Short entry with no observed fill | Captured short timeout: 10s / 15s / 30s / INDEF, even with stop/TP features off |
+| Long entry with no observed fill | Captured long timeout: 1s / 5s / 10s / 15s / 30s / INDEF |
+| Short entry with no observed fill | Captured short timeout: 1s / 5s / 10s / 15s / 30s / INDEF, even with stop/TP features off |
 | Timer-managed entry after first fill | No-fill deadline no longer applies; remainder can fill later and protection is resized |
 | Inline buy after any fill | Cancels remainder after processing that fill or exhausting its bounded polling window |
 | Half/quarter long sell | Default 2s, from `$maxPolls * $pollMs / 1000`; cancel residual and confirm before protection |
@@ -1009,10 +1013,12 @@ have not yet passed that live qualification.
 
 
 On settings page 5, LONG TIMEOUT and SHORT TIMEOUT each cycle through
-10s, 15s, 30s, INDEF. Both DAS defaults are 10s. INDEF stores 0 and disables
+1s, 5s, 10s, 15s, 30s, INDEF. Both DAS defaults are 10s. INDEF stores 0 and disables
 only the no-fill entry deadline; manual cancellation and GTFO still work.
-Long presets are Ctrl+Alt+Shift+F9/F10/F11/F12, and short presets are
-Ctrl+Alt+F9/F10/F11/F12, in that order. All plain/offset buy and short tiers
+The 1s/5s presets use Ctrl+Alt+F1/F2 for longs and Ctrl+Alt+F3/F4 for
+shorts. The existing 10s/15s/30s/INDEF presets retain Ctrl+Alt+Shift+F9/F10/F11/F12
+for longs and Ctrl+Alt+F9/F10/F11/F12 for shorts. Both timeout buttons use
+reset Group 6, state 2 (10s), while cycling independently. All plain/offset buy and short tiers
 capture the selected side's timeout and submission second per account/symbol.
 Selector changes and LOAD CFG affect future entries, not pending ones.
 Cancellation is requested on the first eligible timer visit at/after the elapsed
