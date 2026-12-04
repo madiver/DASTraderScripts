@@ -6,6 +6,30 @@ configuration or machine-specific installation records. Configure your own
 profile after installing the matching [keymap](../../keymap.yaml) and following
 the [DAS setup guide](../../USERGUIDE.md#quick-start).
 
+## Quantity multiplier
+
+Use a six-state Advanced Toggles cycle action for **BID MULT** on pages 1–4,
+row 2, column 5 (`4,1`, using zero-based coordinates). Keep Mode Group 2 and
+this state order so the existing presets and reset behavior remain aligned:
+
+| State | Label | Windows shortcut | Tier 1 / 2 / 3 / 4 shares |
+| --- | --- | --- | --- |
+| 0 | 1/4x | Ctrl+Alt+Shift+4 | 25 / 50 / 75 / 125 |
+| 1 | 1/2x | Ctrl+Alt+Shift+5 | 50 / 100 / 150 / 250 |
+| 2 (default) | 1x | Ctrl+Alt+Shift+6 | 100 / 200 / 300 / 500 |
+| 3 | 1.5x | Ctrl+Alt+Shift+9 | 150 / 300 / 450 / 750 |
+| 4 | 2x | Ctrl+Alt+Shift+7 | 200 / 400 / 600 / 1,000 |
+| 5 | 3x | Ctrl+Alt+Shift+8 | 300 / 600 / 900 / 1,500 |
+
+The multiplier applies to all long and short tier entries at Bid or Ask.
+Enable all six states and give each tier's Mode Action a sixth title, background,
+text style and the same entry shortcut as its other states. Match the 1/2x
+artwork and text style for 1/4x. Use dedicated sync/reset Group 6 for BID MULT; set its LOAD CFG reset to
+state 2 (1x), with target hotkeys disabled. Other settings keep their existing
+reset groups and state indexes.
+On Mac use Control+Option+Shift with the same digit. The plugin must support
+six states and Group 6 on the host; adding a sixth title to a five-state plugin is insufficient.
+
 ## Automatic short-locate toggle
 
 Use an Advanced Toggles cycle action with two enabled states on page 5, row 1,
@@ -26,8 +50,11 @@ with F5/F6 and configure the trading host to receive them. This repository
 maintains the DAS scripting baseline; it does not certify another host's native
 implementation or supply its application binary.
 
-AL OFF is the script startup default. AL ON checks remaining locates before all
-16 manual short entries and purchases only a shortage. Its rate limit is the
+AL OFF is the script startup default. With AL ON, all 16 manual short entries
+first check DAS's account-aware ETB flag. Confirmed ETB skips the locate query
+and purchase without resizing the short; DAS still validates share availability.
+Otherwise the helper checks remaining locates and purchases only a shortage.
+Its rate limit is the
 minimum of 0.5% of current Last, $0.05/share and $15 divided by the requested
 shares, floored to $0.0001/share. Set **Short Locate → Configure → Single Locate
 Max Cost$ = 15** separately for the native fee-inclusive limit. Keep TESTSL
@@ -78,7 +105,8 @@ selectors' hotkeys as part of those resets. The reference mappings are:
 | --- | --- | --- | --- | --- |
 | BID OFFSET | 3 | 3 | 3 | +$0.01 |
 | ASK OFFSET | 4 | 5 | 2 | -$0.01 |
-| Route, quantity, timeouts and feature selectors | 5 | 4 | 0 | AUTOL; 1×; both timeouts 10s; Stops/TP/Spread Check ON; Rehab/SIM Guards/Multi-Position/AL OFF |
+| Route, timeouts and feature selectors | 5 | 4 | 0 | AUTOL; both timeouts 10s; Stops/TP/Spread Check ON; Rehab/SIM Guards/Multi-Position/AL OFF |
+| Quantity multiplier | 6 | 6 | 2 | 1× |
 | Fixed stop distance on trading pages | 2 | 2 | 3 | $0.50 |
 
 AL uses the settings reset group for its platform, with independent cycling.
@@ -87,7 +115,7 @@ profiles already use them, choose unused groups and update every related LOAD
 CFG reset consistently. Reset-group membership matters even when sync across
 keys is off: never put a timeout in an offset group.
 
-There is no multiplier button on page 5. LOAD CFG must still save the settings
+There is no multiplier button on page 5. LOAD CFG must still save the dedicated multiplier
 group reset so the multiplier and entry labels pick up 1× when a trading page
 next appears. Configure related multiplier selectors and entry actions to use
 the same Mode Group, separate from unrelated profile modes.

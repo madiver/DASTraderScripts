@@ -35,7 +35,7 @@ Serious about day trading? You can find me on Discord here:  https://discord.gg/
 
 ## Requirements
 
-- Requires DAS advanced hotkey scripting with AccountObj.GetPosition, NewUserObj, Montage.Exec, AutoLocateRoute and LocateInquire support. Training-account locates require TESTSL support in the broker's DAS build. Confirm these features on your installation; source tests do not establish broker support.
+- Requires DAS advanced hotkey scripting with AccountObj.GetPosition, NewUserObj, account-aware GetQuoteObj(...).ETB, Montage.Exec, AutoLocateRoute and LocateInquire support. Training-account locates require TESTSL support in the broker's DAS build. Confirm these features on your installation; source tests do not establish broker support.
 - DAS Hotkey Tools VS Code extension (https://github.com/madiver/dasVSide)
 - DAS Trader Pro configuration (https://github.com/madiver/DASTraderConfig)
 
@@ -50,7 +50,7 @@ Serious about day trading? You can find me on Discord here:  https://discord.gg/
 Historical rollback checks used `Hotkey-20261015-062456.htk`; that comparison
 is not a claim that the current map or scripts still match it. Later changes
 include signed offsets, short protection, and independent entry timeouts. The
-current canonical map has 117 entries: 98 bound and 19 internal/unbound helpers.
+current canonical map has 118 entries: 99 bound and 19 internal/unbound helpers.
 
 When upgrading from an older coordinator installation, first be flat with no working orders.
 Replace both the hotkey file and the complete Timer Event Script, save the
@@ -116,13 +116,13 @@ Short orders: Ask, Short orders: Ask offset, Short orders: Bid, Short orders: Bi
 - Long buy scale-ins are allowed only when the existing position is at least 1R in profit (`$stopLossTrigger`).
 - When adding to an existing long, the scripts use the scale-in-specific BE stop hotkey (`Set Auto Stop BE Scale 1/1`).
 - Buy tiers use configurable base share counts: MIB uses `$tier1ShareSize` (100), IB uses `$tier2ShareSize` (200), the legacy `buy_25_*` family uses `$tier3ShareSize` (300), and the legacy `buy_50_*` family uses `$tier4ShareSize` (500). Each base size is multiplied by `$qtyMult` (default `1.0`) and rounded to the nearest whole share. `$maxPositionSize` is derived from the scaled Tier 4 size.
-- Multiplier preset hotkeys switch `$qtyMult` between `0.5x`, `1.0x`, `1.5x`, `2.0x`, and `3.0x` for the current session and recalculate `$maxPositionSize`.
+- Multiplier preset hotkeys switch `$qtyMult` between `0.25x`, `0.5x`, `1.0x`, `1.5x`, `2.0x`, and `3.0x` for the current session and recalculate `$maxPositionSize`.
 - Projected risk caps are evaluated against net risk to the planned stop on total size after the add (current position + new shares).
 
 ## Manual Shorting
 
 - `Short T1/T2/T3/T4 Ask/Bid` sends `round($tierNShareSize * $qtyMult)` shares as an explicit sell-short limit order at the selected quote, with no offset. These hotkeys can open a short or add to an existing short, but reject long positions.
-- Page 3 has plain Ask/Bid shorts. Page 4 of both Stream Deck profiles has Tier 1-4 `ASK±` and `BID±` shorts using `Ask + $entryAskOffset` and `Bid + $entryBidOffset`. Negative offsets price below the selected quote; positive offsets price above it. Default ASK `-0.01` prices one cent below Ask; default BID `+0.01` prices one cent above Bid. All five quantity states remain. Offset buy buttons on page 2 also use `ASK±`/`BID±` and already add the signed offset. Shared ASK/BID selectors remain on settings page 5 only, with identical five-choice lists in both profiles.
+- Page 3 has plain Ask/Bid shorts. Page 4 of both Stream Deck profiles has Tier 1-4 `ASK±` and `BID±` shorts using `Ask + $entryAskOffset` and `Bid + $entryBidOffset`. Negative offsets price below the selected quote; positive offsets price above it. Default ASK `-0.01` prices one cent below Ask; default BID `+0.01` prices one cent above Bid. All six quantity states remain. Offset buy buttons on page 2 also use `ASK±`/`BID±` and already add the signed offset. Shared ASK/BID selectors remain on settings page 5 only, with identical five-choice lists in both profiles.
 - `Cover 1/1 Ask+` cancels current-symbol orders and uses DAS `Share=Pos; SEND=Reverse` at Ask plus the smaller of `$exitOffset` and `Ask * $exitOffsetMaxPct`. Defaults retain the $0.10 desired cushion with a 5% ceiling; set `$exitOffsetMaxPct = 0` to disable the percentage ceiling. For a short position, DAS resolves the current quantity and sends a buy. This does not guarantee that a previous order cannot still fill.
 - `Cover 1/2 Ask+` and `Cover 1/4 Ask+` use the same pricing and native Reverse behavior for half or a quarter of the current position, rounded down to whole shares with a minimum of one share. Page 3 has Cover 1/4, Cover 1/2, and Cover 1/1 from left to right on both Stream Deck profiles.
 - `Cover 1/1`, `Cover 1/2`, and `Cover 1/4 Bid` use plain Bid with no offset and the same native Reverse quantity behavior. Page 3 places Tier 1–4 Bid shorts across the top right, with quarter/half/full Bid covers on the second row at the left.
@@ -132,9 +132,14 @@ Short orders: Ask, Short orders: Ask offset, Short orders: Bid, Short orders: Bi
 ## Short locates and account switching
 
 The page 5 **AL OFF / AL ON** control defaults to OFF. When ON, all 16 manual
-short-entry scripts check remaining locates for the selected account and symbol
-before canceling orders. They request only a shortage and wait for enough
-confirmed availability before sending the short.
+short-entry scripts first read `GetQuoteObj(symbol, account).ETB`. A positive
+ETB result skips the locate query and purchase and proceeds with the normal
+short entry. ETB is a Boolean, not a reserved share count: the requested order
+size stays unchanged and DAS/broker checks still govern whether it can execute.
+
+Without a confirmed ETB result, the scripts check remaining locates for the
+selected account and symbol before canceling orders. They request only a
+shortage and wait for enough confirmed availability before sending the short.
 
 The price cap is the lowest of **0.5% of current Last**, **$0.05/share**, and
 **$15 divided by the shares being located**, rounded down to $0.0001/share.
@@ -195,7 +200,7 @@ node tools/tests/trade-isolation.test.cjs
 node --test tools/tests/account-mode.test.cjs tools/tests/swap-internal.test.cjs tools/tests/public-content.test.cjs
 ```
 
-The current canonical source passes 983 trade-isolation scenarios, 28 account-mode
+The current canonical source passes 1,064 trade-isolation scenarios, 28 account-mode
 checks, 33 swap-window checks and three publication/privacy checks. The fixtures
 execute source decisions in memory; they do not connect to DAS, send inquiries or orders, or validate broker execution.
 

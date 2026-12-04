@@ -13,6 +13,21 @@ if (StrTrim("" + $M.Account) != $locateAccount || StrTrim("" + $M.Symb) != $loca
     return;
 }
 $locateStarted = GetSecond();
+// ETB is independent of purchased locates. Use the selected account's stock lookup.
+// It is a Boolean, not a quantity reservation; DAS still validates the short size.
+$locateEtb = 0;
+$locateEtbQuote = GetQuoteObj($locateSymbol, $locateAccount);
+if (IsObj($locateEtbQuote)) { $locateEtb = $locateEtbQuote.ETB; }
+if (StrTrim("" + $M.Account) != $locateAccount || StrTrim("" + $M.Symb) != $locateSymbol) {
+    MsgLog("Short aborted: montage changed during shortability check.");
+    return;
+}
+if (GetVar("autoLocate") != 1 || GetVar("GTFO_PENDING_ACCOUNT") != "") { return; }
+if ($locateEtb == 1) {
+    $shortLocateReady = 1;
+    MsgLog("Already shortable: skipping auto-locate for " + $locateAccount + " " + $locateSymbol + ".");
+    return;
+}
 $locateAvailable = $M.Located;
 if (StrTrim("" + $M.Account) != $locateAccount || StrTrim("" + $M.Symb) != $locateSymbol) {
     MsgLog("Short aborted: montage changed during locate availability query.");

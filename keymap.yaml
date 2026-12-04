@@ -11,6 +11,10 @@
   key: Ctrl+,
   label: Set Global Variables
   scriptPath: hotkeys/set_global_variables.das
+- id: set_qty_mult_0_25
+  key: Alt+Ctrl+Shift+4
+  label: Set Qty Mult 0.25x
+  scriptPath: hotkeys/set_qty_mult_0_25.das
 - id: set_qty_mult_0_5
   key: Alt+Ctrl+Shift+5
   label: Set Qty Mult 0.5x

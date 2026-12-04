@@ -40,6 +40,7 @@ function translate(s) {
 function runtime() {
   const r = {accounts:new Set(), positions:new Map(), quotes:new Map(), alerts:new Map(), orders:[], cancels:[], logs:[],
     locates:new Map(), locateRequests:[], locateReads:0, locateHook:null, locatedHook:null,
+    etb:new Map(), etbReads:[], etbHook:null,
     primaryInputs:{share:0,autolocatemaxprice:0,autolocateroute:''},
     secondaryInputs:{share:0,autolocatemaxprice:0,autolocateroute:''},
     missing:new Set(), waitHook:null, sendHook:null, cancelHook:null, account:'LIVE', symbol:'AAA', secondary:null,
@@ -101,7 +102,18 @@ function runtime() {
           (f==='BUY|SELL'||f==='BUY'&&o.Side==='B'||f==='SELL'&&o.Side==='S')) r.cancel(o);
       }
     }),
-    GetQuoteObj:s=>{r.calls.quote++;return r.quotes.get(s)||0;}, GetSecond:()=>Math.floor(r.seconds)%86400,
+    GetQuoteObj:(s,account)=>{
+      r.calls.quote++;
+      const quote=r.quotes.get(s)||0;
+      if(!quote || account===undefined) return quote;
+      return new Proxy(quote,{get(target,name){
+        if(String(name).toLowerCase()==='etb') {
+          r.etbReads.push({account,symbol:s});
+          return r.etbHook ? r.etbHook(account,s) : r.etb.get(key(account,s)) ?? 0;
+        }
+        return target[name];
+      }});
+    }, GetSecond:()=>Math.floor(r.seconds)%86400,
     GetOrderObj:filter=>{
       const fields=Object.fromEntries(filter.split(',').map(s=>s.split('=')));
       const ref=filter.match(/RefNum(>=|=|>)(\d+)/);
@@ -745,6 +757,33 @@ for(const label of buyLabels) test(label+' inline protection has no throttle pad
   assert.equal(r.orders.at(-1).Type,'SLP');assert.equal(r.orders.at(-1).Share,r.orders[0].Share);
 });
 
+for(const [value,label] of [[0.25,'0.25'],[0.5,'0.5'],[1,'1.0'],[1.5,'1.5'],[2,'2.0'],[3,'3.0']]) {
+  test('quantity preset '+label+' updates the shared size and position cap',()=>{
+    const r=runtime();r.ctx.$tier4ShareSize=503;r.run('Set Qty Mult '+label+'x');
+    assert.equal(r.ctx.$qtyMult,value);assert.equal(r.ctx.$maxPositionSize,Math.round(503*value));
+    assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+  });
+}
+for(const label of [...buyLabels,...[...scripts.keys()].filter(s=>/^Short T[1-4] /.test(s))]) {
+  test('quarter multiplier sizes '+label+' and preserves its account',()=>{
+    const r=runtime();r.run('Set Qty Mult 0.25x');r.run(label);
+    const tier=label.startsWith('Short ')?Number(label.match(/T([1-4])/)[1]):
+      label.includes('MIB')?1:label.includes('IB')?2:label.includes('T3')?3:4;
+    assert.equal(r.orders.length,1);const o=r.orders[0];
+    assert.equal(o.Share,[25,50,75,125][tier-1]);assert.equal(o.Account,'LIVE');
+    assert.equal(o.Symbol,'AAA');assert.equal(o.Side,label.startsWith('Short ')?'SS':'B');
+    assert.equal(r.ctx.$maxPositionSize,125);assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+}
+test('quarter multiplier still clips a long add to the scaled position cap',()=>{
+  const r=runtime();r.run('Set Qty Mult 0.25x');r.position('LIVE','AAA',110,9);
+  r.run('Buy T4 Bid+ SL');assert.equal(r.orders.length,1);assert.equal(r.orders[0].Share,15);
+});
+test('quarter multiplier rounds custom tier sizes to whole shares',()=>{
+  const r=runtime();r.ctx.$tier1ShareSize=103;r.run('Set Qty Mult 0.25x');
+  r.run('Short T1 Bid');assert.equal(r.orders.length,1);assert.equal(r.orders[0].Share,26);
+});
+
 for(let tier=1;tier<=4;tier++) for(const offset of [-0.03,-0.02,-0.01,0,0.01,0.03]) {
   test('Bid offset short tier '+tier+' applies signed offset '+offset+' and multiplier',()=>{
     const r=runtime();r.ctx.$entryBidOffset=offset;r.ctx.$qtyMult=1.5;
@@ -802,7 +841,7 @@ test('Bid offset short rejects missing bid even when a positive offset gives a p
 
 for(let tier=1;tier<=4;tier++) for(const offset of [-0.03,-0.02,-0.01,0,0.01,0.03]) {
   test('Ask offset short tier '+tier+' adds signed ASK offset '+offset+' across all size states',()=>{
-    for(const multiplier of [1,1.5,2,3,0.5]) {
+    for(const multiplier of [1,1.5,2,3,0.5,0.25]) {
       const r=runtime();r.ctx.$entryAskOffset=offset;r.ctx.$entryBidOffset=0.13;r.ctx.$qtyMult=multiplier;
       r.run('Short T'+tier+' Ask Offset');
       assert.equal(r.orders.length,1);const o=r.orders[0];
@@ -1797,7 +1836,7 @@ assert.equal(shortEntryLabels.length,16);
 for(const label of shortEntryLabels) {
   test('auto-locate OFF preserves '+label+' without querying locates',()=>{
     const r=runtime();r.run(label);
-    assert.equal(r.locateReads,0);
+    assert.equal(r.locateReads,0);assert.equal(r.etbReads.length,0);
     assert.equal(r.locateRequests.length,0);
     assert.equal(r.orders.length,1);
     assert.equal(r.orders[0].Side,'SS');
@@ -1917,6 +1956,81 @@ for(const [first,second] of [['TRSIM','LIVE'],['LIVE','TRSIM']]) {
     assert.equal(r.primaryInputs.share,777);assert.equal(r.ctx.$tradeActionDepth,0);
   });
 }
+
+for(const label of shortEntryLabels) {
+  for(const account of ['LIVE','TRSIM']) {
+    test('auto-locate ETB bypass '+label+' in '+account+' avoids every locate query and purchase',()=>{
+      const r=runtime();enableAutoLocate(r);r.select(account,'AAA');r.position(account,'AAA',0);
+      r.etb.set(account+'|AAA',1);
+      r.locates.set(account+'|AAA',-1);
+      r.locatedHook=()=>{throw new Error('ETB must bypass Located');};
+      r.locateHook=()=>{throw new Error('ETB must bypass AutoLocate');};
+      r.run(label);
+      assert.equal(r.orders.length,1);assert.equal(r.orders[0].Account,account);assert.equal(r.orders[0].Side,'SS');
+      const baseline=runtime();baseline.select(account,'AAA');baseline.position(account,'AAA',0);baseline.run(label);
+      assert.equal(r.orders[0].Share,baseline.orders[0].Share);assert.equal(r.orders[0].Route,baseline.orders[0].Route);
+      assert.equal(r.locateReads,0);assert.equal(r.locateRequests.length,0);
+      assert.deepEqual(r.etbReads,[{account,symbol:'AAA'}]);
+      assert.equal(r.primaryInputs.share,777);assert.equal(r.ctx.$tradeActionDepth,0);
+      assert(r.logs.some(line=>line.includes('Already shortable')));
+    });
+  }
+}
+
+for(const account of ['LIVE','TRSIM']) {
+  test('auto-locate ETB from another account or symbol cannot bypass '+account+' locates',()=>{
+    const r=runtime();enableAutoLocate(r);r.select(account,'AAA');r.position(account,'AAA',0);
+    r.etb.set((account==='LIVE'?'TRSIM':'LIVE')+'|AAA',1);r.etb.set(account+'|BBB',1);
+    r.locateHook=request=>r.locates.set(request.account+'|'+request.symbol,request.shares);
+    r.run('Short T1 Bid');
+    assert.equal(r.locateRequests.length,1);assert.equal(r.locateRequests[0].account,account);
+    assert.deepEqual(r.etbReads,[{account,symbol:'AAA'}]);assert.equal(r.orders.length,1);
+  });
+}
+
+for(const change of ['account','symbol','disabled']) {
+  test('auto-locate ETB read aborts when '+change+' changes before the bypass',()=>{
+    const r=runtime();enableAutoLocate(r);
+    r.etbHook=()=>{
+      if(change==='account') r.select('TRSIM','AAA');
+      else if(change==='symbol') r.select('LIVE','BBB');
+      else r.run('Set Auto Locate Off');
+      return 1;
+    };
+    r.run('Short T1 Bid');
+    assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+    assert.equal(r.locateReads,0);assert.equal(r.locateRequests.length,0);assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+}
+
+test('auto-locate ETB bypass yields to a queued GTFO',()=>{
+  const r=runtime();enableAutoLocate(r);
+  r.etbHook=()=>{r.run('GTFO');return 1;};
+  r.run('Short T1 Bid');
+  assert.equal(r.orders.length,0);assert.equal(r.locateReads,0);assert.equal(r.locateRequests.length,0);
+  assert.equal(r.ctx.$tradeActionDepth,0);assert.equal(r.ctx.GetVar('GTFO_PENDING_ACCOUNT'),'');
+});
+
+test('auto-locate ETB Boolean does not resize the requested short',()=>{
+  const r=runtime();enableAutoLocate(r);r.etb.set('LIVE|AAA',1);r.ctx.$tier1ShareSize=1000;
+  r.run('Short T1 Bid');
+  assert.equal(r.orders.length,1);assert.equal(r.orders[0].Share,1000);
+  assert.equal(r.locateReads,0);assert.equal(r.locateRequests.length,0);
+});
+
+test('auto-locate ETB bypass needs no Last price for a locate cost calculation',()=>{
+  const r=runtime();enableAutoLocate(r);r.etb.set('LIVE|AAA',1);r.quote('AAA',10,10.02,0);
+  r.run('Short T1 Bid');
+  assert.equal(r.orders.length,1);assert.equal(r.locateReads,0);assert.equal(r.locateRequests.length,0);
+});
+
+test('auto-locate missing ETB quote does not grant a free bypass',()=>{
+  const r=runtime();enableAutoLocate(r);const quote=r.ctx.GetQuoteObj;
+  r.ctx.GetQuoteObj=(symbol,account)=>account===undefined?quote(symbol):0;
+  r.locateHook=request=>r.locates.set(request.account+'|'+request.symbol,request.shares);
+  r.run('Short T1 Bid');
+  assert.equal(r.locateRequests.length,1);assert.equal(r.locateRequests[0].maxPrice,0.05);assert.equal(r.orders.length,1);
+});
 
 test('auto-locate sufficient existing shares sends no locate request',()=>{
   const r=runtime();enableAutoLocate(r);r.locates.set('LIVE|AAA',100);

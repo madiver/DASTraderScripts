@@ -89,7 +89,7 @@ Feature toggles and entry guards:
 - `$hijackProtection`: enables the position-size hijack backstop (LIVE, and SIM when `$applyLiveGuardsToSim = 1`); defaults to `0` (disabled).
 - `$applyLiveGuardsToSim`: when set to 1, apply hijack and rehab guards in SIM; defaults to 0 (live-only).
 - `$singlePositionGuard`: when set to 1 (default), block new long entries while another tracked long in the same account remains active. Other pending long entries block buys even when this toggle is off; short entries bypass these long-side guards.
-- `$autoLocate`: defaults to `0` (OFF). When ON, manual shorts check/obtain missing locates before canceling orders. The pricing and budget constants are in `hotkeys/ensure_short_locates.das`; the separate native total-cost setting is configured in DAS.
+- `$autoLocate`: defaults to `0` (OFF). When ON, manual shorts bypass locating for confirmed ETB stocks; otherwise they check/obtain missing locates before canceling orders. The pricing and budget constants are in `hotkeys/ensure_short_locates.das`; the separate native total-cost setting is configured in DAS.
 - `$useAutoStop`: toggles auto stop placement.
 - `$useTakeProfit`: toggles take-profit alerts/executor behavior.
 - `$resetStopOnCancel`: restores the stop after `cancel_all.das` for either direction when stops are enabled; shorts wait for BUY cancellations through the timer.
@@ -267,6 +267,7 @@ scripts rather than direct invocation.
 | `Alt+Ctrl+Win+F5` | `hotkeys/set_auto_locate_off.das` | Explicitly disable automatic locating before shorts. |
 | `Alt+Ctrl+Win+F6` | `hotkeys/set_auto_locate_on.das` | Explicitly enable automatic locating before shorts with percentage, per-share and request-cost caps. |
 | Unbound | `hotkeys/ensure_short_locates.das` | Check/purchase only missing locates and wait for confirmed availability before a manual short. |
+| `Alt+Ctrl+Shift+4` | `hotkeys/set_qty_mult_0_25.das` | Set the shared tier-size multiplier to 0.25x. |
 | `Alt+Ctrl+Shift+5` | `hotkeys/set_qty_mult_0_5.das` | Set the shared tier-size multiplier to 0.5x. |
 | `Alt+Ctrl+Shift+6` | `hotkeys/set_qty_mult_1_0.das` | Set the shared tier-size multiplier to 1.0x. |
 | `Alt+Ctrl+Shift+7` | `hotkeys/set_qty_mult_2_0.das` | Set the shared tier-size multiplier to 2.0x. |
@@ -391,11 +392,17 @@ themselves are not distributed by this repository:
 
 | Multiplier | Tier 1 (MIB) | Tier 2 (IB) | Tier 3 | Tier 4 |
 | --- | ---: | ---: | ---: | ---: |
+| 0.25x | 25 | 50 | 75 | 125 |
 | 0.5x | 50 | 100 | 150 | 250 |
 | 1x | 100 | 200 | 300 | 500 |
 | 1.5x | 150 | 300 | 450 | 750 |
 | 2x | 200 | 400 | 600 | 1,000 |
 | 3x | 300 | 600 | 900 | 1,500 |
+
+The **BID MULT** control cycles through 1/4x, 1/2x, 1x, 1.5x, 2x, and 3x.
+It sets the shared quantity multiplier for both Bid and Ask entries, long and
+short. The 1x startup and LOAD CFG default stays unchanged. The 1/4x preset uses
+`Alt+Ctrl+Shift+4` (Control+Option+Shift+4 on Mac).
 
 Button labels show the full share count on its own line when it exceeds three
 digits, for example `BUY`, `1500`, and `BID+` on three lines. This changes only
@@ -405,7 +412,7 @@ the display; order quantities remain the same.
   nearest whole share before position-size and risk-cap checks run. Each
   multiplier hotkey also recalculates `$maxPositionSize` from the scaled Tier 4
   size. Use the multiplier preset hotkeys to switch the current session between
-  `0.5x`, `1.0x`, `1.5x`, `2.0x`, and `3.0x` without reloading all globals.
+  `0.25x`, `0.5x`, `1.0x`, `1.5x`, `2.0x`, and `3.0x` without reloading all globals.
 - Buy MIB scripts use `$tier1ShareSize` (default 100 shares).
 - Buy IB scripts use `$tier2ShareSize` (default 200 shares).
 - The `buy_25_*` scripts use `$tier3ShareSize` (default 300 shares), and the
@@ -472,10 +479,19 @@ and red ON, and selects explicit OFF/ON presets. OFF is the
 startup default; **LOAD CFG** restores OFF. Running `Set Global Variables`
 directly resets the flag but does not synchronize the button display.
 
-When ON, all 16 manual short-entry hotkeys check remaining locate availability
-for the montage account and symbol before canceling existing orders. If needed,
-they request only the missing shares through **STG for live** or **TESTSL for
-SIM**. These are locate routes; the execution route remains controlled by the
+When ON, all 16 manual short-entry hotkeys first read
+`GetQuoteObj(symbol, account).ETB` using the montage account and symbol. If DAS
+reports `ETB = 1`, the helper skips both the remaining-locate query and AutoLocate,
+then proceeds with the normal short-entry workflow. It does not buy extra locates
+or change the requested share quantity. ETB reports shortability, not a share
+reservation or a guarantee that the full order size is available; DAS and the
+broker still validate the order.
+
+`ETB = 0` can mean not easy-to-borrow or unavailable data. An unconfirmed ETB
+result does not grant a bypass. The existing locate path checks remaining
+availability for the montage account and symbol before canceling existing
+orders. If needed, it requests only the missing shares through **STG for live**
+or **TESTSL for SIM**. These are locate routes; the execution route remains controlled by the
 existing route selector. Already available shares require no new locate purchase.
 For SIM auto-locates, leave **Short Locate → Configure → Hide TESTSL** unchecked.
 Hiding TESTSL can prevent automatic selection and trigger “Training account must
@@ -543,7 +559,7 @@ before using the presets: they issue inquiries independently of AL ON/OFF.
   one cent, while BID `+0.01` gives Bid plus one cent. Offset shorts now use
   `Alt+Ctrl+Shift+F1` through `F4` for Ask tiers 1–4 and `F5` through `F8`
   for Bid tiers 1–4, avoiding the Windows-key combinations associated with the
-  reported Explorer window. Legacy `*_minus.das` filenames/IDs are retained. All five quantity states
+  reported Explorer window. Legacy `*_minus.das` filenames/IDs are retained. All six quantity states
   and existing covers remain. Orders with nonpositive adjusted or rounded
   limits are rejected. Submission logs record the quote, signed offset and limit.
 - Signed ASK OFFSET and BID OFFSET selectors remain on settings page 5 only.
@@ -579,7 +595,7 @@ before using the presets: they issue inquiries independently of AL ON/OFF.
   They reduce a short with a buy, or a long with a sell if invoked while long.
   Page 3 places Tier 1–4 Bid short buttons across the top right, and quarter,
   half, and full Bid cover buttons across the left of the second row on both decks.
-  The Bid short buttons follow the same five quantity-multiplier states as Ask shorts.
+  The Bid short buttons follow the same six quantity-multiplier states as Ask shorts.
 - Bid shorts and covers are limit orders. Bid covers may wait for a seller
   and remain unfilled; monitor the working order and resulting position.
 - Ask orders are limit orders. A short entry can remain unfilled if Ask moves
