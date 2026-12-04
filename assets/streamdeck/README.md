@@ -1,133 +1,107 @@
-# Stream Deck assets and local setup
+# Stream Deck setup and artwork
 
-The repository stores background images and an installation receipt, not an
-importable Stream Deck profile. Profiles live outside Git. Configure button
-shortcuts from [keymap.yaml](../../keymap.yaml) after installing the matching DAS
-hotkey map; the receipt does not install buttons on another machine.
+This directory contains reusable button backgrounds and a reference layout.
+It does not contain an importable profile, a plugin, compiled hotkeys, account
+configuration or machine-specific installation records. Configure your own
+profile after installing the matching [keymap](../../keymap.yaml) and following
+the [DAS setup guide](../../USERGUIDE.md#quick-start).
 
 ## Automatic short-locate toggle
 
-The new page 5 AL OFF / AL ON control uses row 1, column 6 (`5,0`), default OFF.
-It selects explicit `Set Auto Locate Off` / `Set Auto Locate On` presets with
-`Ctrl+Alt+Win+F5` / `F6`; Mac uses Control+Option+Command. Enabled states are
-OFF and ON, labeled `AL / OFF` and `AL / ON` on two lines. The locate routes
-are STG live and TESTSL SIM; these do not change the execution route selector. The source cap is the minimum of 0.5% of current Last,
-$0.05/share, and $15 divided by the missing shares, floored to $0.0001/share.
+Use an Advanced Toggles cycle action with two enabled states on page 5, row 1,
+column 6 (`5,0`, using zero-based coordinates):
 
-Windows uses display-only reset group 5 and Mac group 4, state 0. LOAD CFG
-resets the toggle alongside each profile's existing configuration controls.
-The control cycles independently and does not synchronize unrelated buttons.
-It reuses the **TP ON/OFF** toggle's exact embedded backgrounds and centered
-12-point font styling, so it introduces no external image dependency. OFF is
-green as the default (index 0), and ON is red, as requested.
-SIM GUARDS follows the same default-green convention: OFF text is green and
-ON text is red in both profiles; its hotkeys and selected state are preserved.
+| State | Title | Text color | Windows shortcut |
+| --- | --- | --- | --- |
+| 0 (default) | AL / OFF, on two lines | Green `#00FF00` | Ctrl+Alt+Win+F5 |
+| 1 | AL / ON, on two lines | Red `#FF0000` | Ctrl+Alt+Win+F6 |
 
-See [the installation receipt](auto-locate-installation.json) for profile paths,
-backups, and activation evidence. Both manifests were installed with the toggle
-OFF. The agent did not compile or load a hotkey map; the user subsequently tested
-the Windows keymap in SIM and confirmed that unhiding TESTSL resolved its route
-error. Install the matching keymap before using the button on another host. Set **Short Locate → Configure → Single Locate Max Cost$ = 15** in
-each platform for the fee-inclusive limit, and qualify native MacDAS host
-support before relying on the Mac flow.
-See [the user guide](../../USERGUIDE.md#automatic-short-locates) for purchase,
-timeout, and abort behavior. No live locate or order was used for verification.
+Match the TP toggle's backgrounds and centered 12-point font. Green indicates
+the default selection here, not that automatic borrowing is enabled. Use the
+same convention for SIM GUARDS: OFF green, ON red. Leave unused toggle states
+disabled. Each AL state sends its explicit preset; do not use a blind DAS toggle.
 
-## Offset toggle backgrounds
+For the reference Mac profile, map these shortcuts to Control+Option+Command
+with F5/F6 and configure the trading host to receive them. This repository
+maintains the DAS scripting baseline; it does not certify another host's native
+implementation or supply its application binary.
+
+AL OFF is the script startup default. AL ON checks remaining locates before all
+16 manual short entries and purchases only a shortage. Its rate limit is the
+minimum of 0.5% of current Last, $0.05/share and $15 divided by the requested
+shares, floored to $0.0001/share. Set **Short Locate → Configure → Single Locate
+Max Cost$ = 15** separately for the native fee-inclusive limit. Keep TESTSL
+visible and confirm both reference locate routes are supported: STG for live
+and TESTSL for SIM. See [automatic short locates](../../USERGUIDE.md#automatic-short-locates)
+for timing, aborts and broker-specific limits.
+
+The mode-switch presets also copy the montage account into Short Locate and
+send a route-specific inquiry using its symbol and positive Share quantity.
+This selects the visible route and runs even with AL OFF. These are real broker
+inquiries, not display-only updates; they do not invoke AutoLocate or LocateLowest.
+See [account and session controls](../../USERGUIDE.md#utilities--toggles).
+
+## Offset and timeout controls
+
+The reference page 5 positions are the same on both platforms:
+
+| Button | Human position | Zero-based cell | Choices | Windows shortcuts |
+| --- | --- | --- | --- | --- |
+| BID OFFSET | Row 1, column 7 | `6,0` | -3, -2, -1, +1, +3 cents | Ctrl+Alt+Shift+Win+6/5/7/8/9 |
+| ASK OFFSET | Row 1, column 8 | `7,0` | -3, -2, -1, +1, +3 cents | Ctrl+Alt+Shift+Win+F6/F5/F7/F8/F9 |
+| LONG TIMEOUT | Row 3, column 7 | `6,2` | 10s, 15s, 30s, INDEF | Ctrl+Alt+Shift+F9/F10/F11/F12 |
+| SHORT TIMEOUT | Row 3, column 8 | `7,2` | 10s, 15s, 30s, INDEF | Ctrl+Alt+F9/F10/F11/F12 |
+
+Use [keymap.yaml](../../keymap.yaml) as the authority if customizing bindings.
+Both timeout controls enable four states and default to 10s. They send explicit
+presets for future entries; they do not change a pending entry's captured deadline.
+Keep their normal cycling independent (`syncAcrossKeys: false` and
+`controlsModeActions: false`).
+
+The supplied 156 × 160 PNG backgrounds are:
 
 - `bid-offset-green.png`: green microchip outline for BID OFFSET.
 - `ask-offset-red.png`: red microchip outline for ASK OFFSET.
 
-Color references were sampled from the existing DAS Trader profile: buy background
-`#00FF00`, sell background `#FF0000`. Both icons keep a black interior and background;
-the plugin draws the offset value and label separately. The same icon is used for
-all five states on each side.
-
-On page 5 of both DAS Trader profiles, the offset and timeout buttons use two
-centered lines at size 12. The top line is **BID**, **ASK**, **LONG**, or **SHORT**;
-the bottom line shows the signed dollar offset or the timeout (`10s`, `15s`,
-`30s`, or `INDEF`). The red and green borders use the same artwork as before.
-
-Created with the built-in image generation/editing tool from the existing blue
-microchip background, then downscaled to 156 x 160 pixels for Stream Deck.
-
-## Green edit prompt
-
-Use case: precise-object-edit. Edit target: image 1, a 78x80 pixel Stream Deck button background showing a blue microchip outline and pins on a uniform very dark background. Supporting color reference: image 2 is the existing buy button whose green is exactly sRGB #00FF00 (RGB 0,255,0). Perform ONLY a precise color replacement of the blue microchip outline and its pins with that exact #00FF00 green. Preserve the original chip geometry, stroke thickness, rounded corners, pin positions and counts, scale, margins, 78:80 aspect ratio, empty chip interior, and every dark background area exactly as in image 1. Keep antialiased outline edges. Output a single standalone icon, ideally at its original 78x80 dimensions. No text, no added labels, no filled green interior, no green background, no glow, no shadows, no gradients, no extra elements. This is a strict recolor of the original icon, not a redesign.
-
-## Red edit prompt
-
-Use case: precise-object-edit. Edit target: image 1, a 78x80 pixel Stream Deck button background showing a blue microchip outline and pins on a uniform very dark background. Supporting color reference: image 2 is the existing sell button whose red is exactly sRGB #FF0000 (RGB 255,0,0). Perform ONLY a precise color replacement of the blue microchip outline and its pins with that exact #FF0000 red. Preserve the original chip geometry, stroke thickness, rounded corners, pin positions and counts, scale, margins, 78:80 aspect ratio, empty chip interior, and every dark background area exactly as in image 1. Keep antialiased outline edges. Output a single standalone icon, ideally at its original 78x80 dimensions. No text, no added labels, no filled red interior, no red background, no glow, no shadows, no gradients, no extra elements. This is a strict recolor of the original icon, not a redesign.
-
-## Entry timeout buttons
-
-Two Advanced Toggles cycle actions are on settings page 5 of both physical and
-Virtual DAS Trader profiles. Their local positions, verified on 2026-10-30, are:
-
-| Button | Location (human numbering) | Choices | Shortcuts in choice order |
-| --- | --- | --- | --- |
-| LONG TIMEOUT | Row 3, column 7 (`6,2`) | 10s, 15s, 30s, INDEF | Ctrl+Alt+Shift+F9/F10/F11/F12 |
-| SHORT TIMEOUT | Row 3, column 8 (`7,2`) | 10s, 15s, 30s, INDEF | Ctrl+Alt+F9/F10/F11/F12 |
-
-The buttons reuse the green/red offset backgrounds, enable four states, start
-at 10s, and disable the remaining two plugin states. They do not control sizing
-mode actions or synchronize across keys/profiles. Every press sends an explicit
-preset for future entries; it does not change a pending entry's captured deadline.
-Long and short defaults in DAS are independent and both start at 10s.
-
-Both timeout buttons use Toggle Group 5 with `syncAcrossKeys: false` and
-`controlsModeActions: false`, so they cycle independently. LOAD CFG sets their
-DAS defaults to 10s and resets their displays to the same value. Inactive
-profile buttons apply the recorded reset when they next appear.
-
-Reset Group applies to every member of its group even when sync across keys is
-off. The timeouts previously inherited offset groups 3/4, causing LOAD CFG's
-offset resets to select LONG INDEF and SHORT 30s. Do not reuse an offset group
-for a timeout selector.
-
-Restarting DAS or running Set Global Variables directly still resets only DAS
-defaults. Use LOAD CFG or select explicit presets to align the displays with
-DAS after those actions or after switching profiles with different selections;
-the display is not live feedback from DAS.
-
-[entry-timeout-installation.json](entry-timeout-installation.json) records the
-profile/page identities, backup location, and last verification. On 2026-10-30,
-both saved profiles passed in-memory checks using the installed plugin's reset
-and cycle functions: offset isolation, both timeout displays resetting to 10s,
-deferred resets for inactive controls, independent cycling and no selector
-hotkeys during resets. The physical profile visibly rendered LONG and SHORT at
-10s after the repair. LOAD CFG itself was not executed against DAS during this
-verification.
-
-Advanced Toggles initially unloaded with “missing ownership verification” on
-relaunch, then loaded successfully after a local plugin installation appeared in
-the app log. The final visual check showed working labels. Plugin availability
-is still required for all toggle/reset actions. No profile export, plugin
-license, or broker/DAS configuration is supplied here.
+Both keep a dark interior/background. The plugin draws labels and values over
+the artwork. The offset defaults are BID +$0.01 and ASK -$0.01. All five offset
+states can reuse the corresponding background. Timeout controls may reuse the
+same green/red backgrounds with centered two-line labels.
 
 ## LOAD CFG defaults
 
-Both DAS Trader profiles bring DAS forward, send `Ctrl+,` once to run Set
-Global Variables, then reset these Advanced Toggles groups without sending
-the selectors' hotkeys:
+LOAD CFG brings the trading application forward, sends `Ctrl+,` once to run
+Set Global Variables, then applies display-only group resets. Do not send the
+selectors' hotkeys as part of those resets. The reference mappings are:
 
-| Group | State (zero based) | Defaults |
-| --- | --- | --- |
-| 3 | 3 | BID OFFSET +$0.01 |
-| 4 | 2 | ASK OFFSET -$0.01 |
-| 5 | 0 | AUTOL, quantity 1×, both timeouts 10s, Stops/TP/Spread Check on, Rehab/SIM Guards/Multi-Position off |
-| 2 | 3 | $0.50 stop distance on pages 1–4 |
+| Controls | Windows group | Mac reference group | Reset state (zero based) | Default |
+| --- | --- | --- | --- | --- |
+| BID OFFSET | 3 | 3 | 3 | +$0.01 |
+| ASK OFFSET | 4 | 5 | 2 | -$0.01 |
+| Route, quantity, timeouts and feature selectors | 5 | 4 | 0 | AUTOL; 1×; both timeouts 10s; Stops/TP/Spread Check ON; Rehab/SIM Guards/Multi-Position/AL OFF |
+| Fixed stop distance on trading pages | 2 | 2 | 3 | $0.50 |
 
-There is no multiplier button on page 5. LOAD CFG saves the group 5 reset even
-if no multiplier selector is visible. The first trading page opened after the
-reset reads the shared 1× selection and updates its Buy/Short share labels.
-Only multiplier selectors synchronize across group 5 during normal cycling;
-the route, timeout, and feature selectors remain independent. A later multiplier
-selection carries across both decks and pages. Entry buttons and multiplier
-selectors use Mode Group 2, separate from the other local profiles' Mode Group 1.
-Stop distance has its own reset group and applies the recorded reset when its
-page opens.
+AL uses the settings reset group for its platform, with independent cycling.
+Group numbers are reference values, not reserved plugin identifiers. If other
+profiles already use them, choose unused groups and update every related LOAD
+CFG reset consistently. Reset-group membership matters even when sync across
+keys is off: never put a timeout in an offset group.
 
-LIVE and SIM account actions are untouched. The labels reflect the reset and
-preset selections; they do not read DAS state. The
-[installation record](load-cfg-installation.json) lists the backup and checks.
+There is no multiplier button on page 5. LOAD CFG must still save the settings
+group reset so the multiplier and entry labels pick up 1× when a trading page
+next appears. Configure related multiplier selectors and entry actions to use
+the same Mode Group, separate from unrelated profile modes.
+
+Restarting DAS or directly running Set Global Variables changes script defaults
+without updating the Stream Deck displays. Use LOAD CFG or explicit presets to
+align the displays. Button labels reflect selections, not live feedback from DAS.
+LOAD CFG does not switch accounts or send mode-switch inquiries.
+
+## Validation
+
+Windows SIM/LIVE account and visible-route refresh was reported working on
+2026-12-04. The canonical source also passes offline account-mode, trade-isolation
+and swap-window checks described in [README](../../README.md#script-regression-checks).
+These checks do not establish broker acceptance, borrow fees, fills, or physical
+button dispatch on another installation. Verify your own profile bindings,
+application focus, route visibility and reset behavior before relying on them.

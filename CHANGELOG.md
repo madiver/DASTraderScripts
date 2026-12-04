@@ -7,12 +7,17 @@ including within Unreleased. Use README/USERGUIDE and current source for setup.
 ## 0.3.3 - Unreleased
 
 ### Added
+- Add explicit AL OFF/ON presets (`Ctrl+Alt+Win+F5/F6`) and the shared `Ensure Short Locates` helper across all 16 manual short entries. Request only the missing shares, cap the rate at the minimum of 0.5% of Last, $0.05/share and $15/request, and wait for confirmed account/symbol availability before canceling existing orders. Default OFF; document the separate native fee-inclusive $15 setting.
 - Independent long/short no-fill entry timeout presets: 10s, 15s, 30s, INDEF (0), with 10s defaults. Capture deadlines per submitted entry, handle midnight rollover, monitor shorts even with protection off, and yield unfilled inline buys to the timer. Add LONG TIMEOUT / SHORT TIMEOUT controls on settings page 5 of both Stream Deck profiles. Keep partial-fill and exit rules unchanged.
 
 ### Removed
 - Remove FLASH CRASH TRIG: delete the trigger, alert builder and exit executor; remove its three keymap entries, runtime state, timer dispatch and configuration fields. Clear its button slot in both physical and Virtual Stream Deck profiles. Keep GTFO, stops, take profit, hijack protection and routing behavior unchanged.
 
 ### Fixes
+- Make the coordinated Momo swap skip missing optional chart/time-sales windows and return safely when either montage is absent; cover all window combinations and equal symbols in source tests.
+- Synchronize Short Locate when selecting SIM or LIVE: verify the montage account, copy its context with `FillLocate`, set the automatic-route override, then issue `LocateInquire TESTSL/STG` with the montage Share quantity to refresh the visible route. Skip invalid inputs, resynchronize repeated mode selections, and keep inquiries independent of the AL flag. Windows account/route refresh reported working on 2026-12-04.
+- Match AL to the TP toggle style and use default-green OFF/red ON labels for AL and SIM GUARDS. Document platform-specific reset groups, route-visibility requirements and reference layout.
+- Refresh public setup, binding counts and verification notes. Keep machine-specific receipts and local development metadata outside the published files; publish only account placeholders and portable human-facing setup instructions.
 - Isolate both Stream Deck entry-timeout selectors in reset-only Toggle Group 5. Append a display-only reset to LOAD CFG in both page-5 profiles so LONG and SHORT return to 10s while retaining independent cycling. Preserve BID/ASK offset groups 3/4, their reset values and all original LOAD CFG steps; update setup documentation and the local installation receipt.
 - Reconcile rejected short submissions against scoped recorded orders rather than stale submission-template open shares. For unrecorded submissions, allow publication time, request cancellation, require two complete empty SELL scans on distinct seconds, and refresh signed position before releasing the pending long-entry guard. Preserve working-order, unavailable-data, late-fill and INDEF behavior; add all-tier rejection and reconciliation regressions.
 - Review shared documentation against current source: correct inline no-fill handoff and legacy partial-fill settings, distinguish native cover and timer-owned exit deadlines, document all timeout bindings and reset behavior, clarify manual versus automatic BE, installation scope, and unverified Display/reserve behavior. Identify retained graph outputs as an older extraction snapshot.

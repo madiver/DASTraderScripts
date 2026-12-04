@@ -1,6 +1,6 @@
 # USER GUIDE
 
-Reviewed against repository source on 2026-10-29. Runtime behavior below describes
+Reviewed against repository source on 2026-12-04. Runtime behavior below describes
 the scripts, not a guarantee that the same revision is installed in DAS.
 `keymap.yaml` is the binding authority; `hotkeys/set_global_variables.das` is the
 default-setting authority. Historical migrations are identified separately.
@@ -25,7 +25,7 @@ Regardless of the method you choose, install `other scripts/timer.das` manually 
    - Optional: `dasHotkeyTools.placeholders.failOnMissing` to block builds when placeholders are unresolved.
 2) Build the complete `keymap.yaml` and load the resulting hotkey file through your normal installation workflow, or copy every mapped `.das` script manually using its exact keymap label. Internal/unbound helpers are required too.
 3) Ensure your montage is named `Primary_OE`, the timer script `other scripts/timer.das` is installed under Timer Event Scripts, and the chart used for symbol synchronization is named `Primary_Chart`.
-4) Run **Set Global Variables** to initialize defaults, then **Switch to Sim** for initial validation. Use **Switch to Live** only when intentionally changing to your live account.
+4) Configure visible STG/TESTSL locate routes (or edit all three locate-related scripts for your broker). Leave **Hide TESTSL** unchecked and set **Single Locate Max Cost$ = 15**. Run **Set Global Variables**, then **Switch to Sim** for initial validation. Mode-switch presets send a locate inquiry when the montage has a symbol and positive Share quantity, even with AL OFF. Use **Switch to Live** only when intentionally selecting the live account.
 5) Run **Show Config** to confirm account mode, defaults, guard states, and entry timeouts. Recreate legacy TP alerts with the current builder after an upgrade.
 6) Keep the timer enabled in both entry modes. Stream Deck profiles are external to this repository; configure the buttons to match the installed keymap. See [Stream Deck controls](#entry-timeout-controls) and [asset/setup notes](assets/streamdeck/README.md).
 
@@ -34,8 +34,8 @@ Regardless of the method you choose, install `other scripts/timer.das` manually 
 FLASH CRASH TRIG has been retired. Replace the complete hotkey map to remove
 the old `Set Backstop Trigger`, `Backstop Exit Executor`, and `Build Backstop
 Alert` entries, including `Alt+Ctrl+Win+8`. Delete any previously armed
-`Backstop ...` alerts in DAS. The retired action is absent from the current
-local profile setup; see the Stream Deck notes for the new timeout controls.
+`Backstop ...` alerts in DAS. Remove its action from older profiles; see the Stream Deck notes for the
+current timeout controls.
 
 For the exit-coordinator rollback, install while flat with no working orders.
 Replace both the compiled hotkeys and the complete Timer Event Script, save the
@@ -89,6 +89,7 @@ Feature toggles and entry guards:
 - `$hijackProtection`: enables the position-size hijack backstop (LIVE, and SIM when `$applyLiveGuardsToSim = 1`); defaults to `0` (disabled).
 - `$applyLiveGuardsToSim`: when set to 1, apply hijack and rehab guards in SIM; defaults to 0 (live-only).
 - `$singlePositionGuard`: when set to 1 (default), block new long entries while another tracked long in the same account remains active. Other pending long entries block buys even when this toggle is off; short entries bypass these long-side guards.
+- `$autoLocate`: defaults to `0` (OFF). When ON, manual shorts check/obtain missing locates before canceling orders. The pricing and budget constants are in `hotkeys/ensure_short_locates.das`; the separate native total-cost setting is configured in DAS.
 - `$useAutoStop`: toggles auto stop placement.
 - `$useTakeProfit`: toggles take-profit alerts/executor behavior.
 - `$resetStopOnCancel`: restores the stop after `cancel_all.das` for either direction when stops are enabled; shorts wait for BUY cancellations through the timer.
@@ -213,6 +214,7 @@ existing trade objects and their captured deadlines are preserved.
 | Toggles | `$hijackProtection` | `0` |
 | Toggles | `$applyLiveGuardsToSim` | `0` |
 | Toggles | `$singlePositionGuard` | `1` |
+| Toggles | `$autoLocate` | `0` (OFF) |
 | Toggles | `$useAutoStop` | `"Yes"` |
 | Toggles | `$useTakeProfit` | `"Yes"` |
 | Toggles | `$resetStopOnCancel` | `"Yes"` |
@@ -262,6 +264,9 @@ scripts rather than direct invocation.
 | `Ctrl+Shift+Q` | `hotkeys/cancel_all.das` | Cancel orders and clear TP alerts; restore enabled stop protection for either direction. |
 | `Alt+Ctrl+Q` | `hotkeys/gtfo.das` | Full-position emergency limit exit: up to $0.50 below Bid for longs or above Ask for shorts, capped at 5% by default. |
 | `Ctrl+,` | `hotkeys/set_global_variables.das` | Load default globals. |
+| `Alt+Ctrl+Win+F5` | `hotkeys/set_auto_locate_off.das` | Explicitly disable automatic locating before shorts. |
+| `Alt+Ctrl+Win+F6` | `hotkeys/set_auto_locate_on.das` | Explicitly enable automatic locating before shorts with percentage, per-share and request-cost caps. |
+| Unbound | `hotkeys/ensure_short_locates.das` | Check/purchase only missing locates and wait for confirmed availability before a manual short. |
 | `Alt+Ctrl+Shift+5` | `hotkeys/set_qty_mult_0_5.das` | Set the shared tier-size multiplier to 0.5x. |
 | `Alt+Ctrl+Shift+6` | `hotkeys/set_qty_mult_1_0.das` | Set the shared tier-size multiplier to 1.0x. |
 | `Alt+Ctrl+Shift+7` | `hotkeys/set_qty_mult_2_0.das` | Set the shared tier-size multiplier to 2.0x. |
@@ -414,14 +419,13 @@ the display; order quantities remain the same.
   negative offsets price below it, before tick rounding.
 - Each side has presets for `-0.03`, `-0.02`, `-0.01`, `+0.01`, and `+0.03`. Selecting
   a preset changes that side's offset for subsequent buys and shorts.
-- In the local **DAS Trader** Stream Deck profile, page 5, column 6, the
-  Advanced Toggles **BID OFFSET** (row 1) and **ASK OFFSET** (row 2) buttons
-  use green and red microchip outlines, respectively, on black backgrounds.
-  Both buttons
+- In the reference Stream Deck layout on page 5, **BID OFFSET** is row 1,
+  column 7 and **ASK OFFSET** is row 1, column 8. They use green and red
+  microchip outlines, respectively, on black backgrounds. Both buttons
   independently cycle **-3, -2, -1, +1, +3 cents**. BID defaults to **+1 cent**
   (next press: **+3 cents**); ASK defaults to **-1 cent** (next press: **+1 cent**).
-  They use Toggle Groups 3 and 4,
-  respectively, independently of the fixed-stop and share-size toggles.
+  Windows uses Toggle Groups 3 and 4; the Mac reference uses 3 and 5.
+  These remain independent of the fixed-stop and share-size toggles.
   **LOAD CFG** reloads the default globals and resets BID to **+1 cent** and
   ASK to **-1 cent**.
   Running `Set Global Variables` directly in DAS resets the variables but does
@@ -462,8 +466,8 @@ restrictions with the broker.
 
 ### Automatic short locates
 
-The new page 5 **AL OFF / AL ON** control uses row 1, column 6 in the Windows
-DAS Trader and MacDAS profiles. It uses TP styling with green OFF (default)
+The reference page 5 **AL OFF / AL ON** control uses row 1, column 6 in the
+Windows DAS Trader and Mac profile layouts. It uses TP styling with green OFF (default)
 and red ON, and selects explicit OFF/ON presets. OFF is the
 startup default; **LOAD CFG** restores OFF. Running `Set Global Variables`
 directly resets the flag but does not synchronize the button display.
@@ -475,8 +479,9 @@ SIM**. These are locate routes; the execution route remains controlled by the
 existing route selector. Already available shares require no new locate purchase.
 For SIM auto-locates, leave **Short Locate → Configure → Hide TESTSL** unchecked.
 Hiding TESTSL can prevent automatic selection and trigger “Training account must
-use TESTSL locate route!” The user confirmed unhiding it resolved this error on
-Windows. No manual route selection or script change is required for that case.
+use TESTSL locate route!” Keep the required route visible and available. STG and
+TESTSL are the reference broker routes; customize the locate helper and both
+mode-switch scripts together if your broker uses different names.
 
 Immediately before a purchase, the helper reads the symbol's current last-traded
 price and sets `AutoLocateMaxPrice` to the lowest of:
@@ -494,7 +499,7 @@ The $15 arithmetic limits quoted rate times requested shares. **Before enabling
 AL ON, set Short Locate → Configure → Single Locate Max Cost$ to 15 in each
 platform.** DAS uses that separate native limit for route minimums and service
 fees, and exposes no script setter. The rate formula alone does not cap those
-charges. The Windows setting was 0 (disabled) when this change was prepared.
+charges. Confirm the setting in your own installation before enabling AL ON.
 This is a per-request budget, not a daily cumulative locate-fee limit.
 
 A local AutoLocate return does not authorize the short. The helper polls
@@ -508,17 +513,22 @@ locate purchase can still complete after an abort; inspect Short Locate before
 retrying, and remember that switching OFF does not undo a paid locate.
 
 The explicit hotkeys are `Set Auto Locate Off` (`Ctrl+Alt+Win+F5`) and
-`Set Auto Locate On` (`Ctrl+Alt+Win+F6`); the Mac uses Control+Option+Command
-with F5/F6. Install the complete updated keymap, including the unbound
-`Ensure Short Locates` helper, before activating the buttons. Source regressions
-are offline checks and do not establish broker acceptance or installed native
-MacDAS support. Both profile manifests were installed with the toggle OFF.
-The agent did not compile or load a hotkey map. The user subsequently compiled
-and tested the Windows keymap in SIM, confirming that unhiding TESTSL resolved
-the route error. Native MacDAS support must be ready before using the Mac flow.
-As of this source change, MacDAS still needs server-backed `Montage.Located`
-reads and runtime qualification of the full keyboard-to-helper path. Its native
-agent is implementing those gaps; the installed Mac app has not been qualified.
+`Set Auto Locate On` (`Ctrl+Alt+Win+F6`). The reference Mac mapping uses
+Control+Option+Command with F5/F6. Install the complete updated keymap, including
+the unbound `Ensure Short Locates` helper, before configuring the buttons.
+Profiles and plugins are not distributed with this repository.
+
+The canonical scripts target Windows DAS behavior. Alternative hosts must
+support the same scripting APIs, remaining-locate queries, account ownership,
+and inquiry/locate sequencing. Shared source and passing fixtures do not certify
+an alternative host or an installed trading application.
+
+Windows mode-switch account and visible-route refresh was reported working on
+2026-12-04. That validation does not establish borrow availability, fees or fills
+on another broker/account. Review [mode-switch inquiries](#utilities--toggles)
+before using the presets: they issue inquiries independently of AL ON/OFF.
+
+### Short entries and covers
 
 - `Short T1/T2/T3/T4 Ask/Bid` cancels working orders for the montage symbol, then
   sends an explicit sell-short limit order at the selected quote with no offset for
@@ -839,6 +849,29 @@ Safety toggles:
 Account and session:
 - `set_global_variables.das` refreshes all global settings.
 - `switch_to_sim.das` and `switch_to_live.das` set the Primary_OE account.
+  After verifying that Primary_OE selected the requested account, each preset
+  uses `FillLocate` to copy that montage's account, symbol and share input to
+  Short Locate. It sets the next automatic locate's route override, then runs
+  `LocateInquire STG <shares>` for LIVE or `LocateInquire TESTSL <shares>` for SIM
+  through the named montage's `Exec` method. The inquiry selects the visible
+  route and requests pricing/availability using the newly copied account.
+  Shares come from the editable montage Share field; the symbol must be nonblank
+  and the share quantity positive. Otherwise the inquiry is skipped and logged.
+  Re-selecting the current mode also repeats the synchronization and inquiry.
+  A failed account selection sends no inquiry. These requests run independently
+  of the AL ON/OFF flag; that flag controls automatic locating before shorts.
+  The helper's percentage/rate limits govern those automatic purchases, not
+  these mode-switch inquiries. A skipped inquiry does not refresh the route.
+  The scripts do not call `AutoLocate`, `LocateLowest`, or send a trading order.
+  The inquiry is a real broker request, not just a display update. Offer-mode
+  vendor responses can produce locates, including zero-fee fills. STG and TESTSL
+  must remain available in
+  the route list, since an unavailable name can leave the old route selected.
+  Account/visible-route refresh in Windows was reported working on 2026-12-04.
+  Source regressions cover both directions and input guards. They do not prove
+  broker-side results or compatibility with every DAS build or alternative host.
+  DAS documents the [Short Locate workflow](https://mirror.dastrader.com/docs/short-locate/)
+  and the [LocateInquire/AutoLocateRoute commands](https://dastrader.net/download/CPFD.html).
 
 Order control:
 - `cancel_all.das` cancels working orders and restores enabled stops for either
@@ -975,16 +1008,16 @@ Buttons in the physical and Virtual profiles retain their own display state.
 They send explicit preset hotkeys, so each press sets the displayed value in DAS.
 LOAD CFG resets both DAS defaults and both timeout displays to 10s. It also
 resets the route to AUTOL, multiplier and entry share labels on pages 1–4 to 1×,
-stop distance to $0.50, Stops/TP/Spread Check to on, and Rehab/SIM Guards/Multi-Position
-to off. The multiplier selector on the first trading page you open picks up
+stop distance to $0.50, Stops/TP/Spread Check to on, and
+Rehab/SIM Guards/Multi-Position/AL to off. The multiplier selector on the first trading page you open picks up
 the saved reset and updates the entry share labels. LOAD CFG sends `Ctrl+,` to
 set the DAS defaults and resets the displays without sending selector hotkeys
 or switching accounts. The timeout buttons still cycle independently. Inactive
 controls apply the recorded reset when they next appear. See the
 [Stream Deck reset mapping](assets/streamdeck/README.md#load-cfg-defaults).
 
-The BID/ASK offset controls retain groups 3/4 and their existing +1/-1-cent reset
-values. Group resets apply even when sync across keys is off, so assigning a
+The BID/ASK offset controls retain groups 3/4 on Windows and 3/5 in the Mac
+reference, with +1/-1-cent reset values. Group resets apply even when sync across keys is off, so assigning a
 timeout button to an offset group would make offset resets change its display.
 Restarting DAS or running Set Global Variables directly resets the DAS defaults
 but does not update Stream Deck. Use LOAD CFG or select explicit timeout presets

@@ -1899,6 +1899,25 @@ test('auto-locate does not exceed the budget for a high-quantity fractional cap'
   assert.equal(r.locateRequests.length,0);assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
 });
 
+for(const [first,second] of [['TRSIM','LIVE'],['LIVE','TRSIM']]) {
+  test('auto-locate mode transition '+first+' to '+second+' replaces previous locate context',()=>{
+    const r=runtime();enableAutoLocate(r);
+    r.locateHook=request=>r.locates.set(request.account+'|'+request.symbol,request.shares);
+    r.select(first,'AAA');r.position(first,'AAA',0);r.run('Short T1 Bid');
+    assert.equal(r.locateRequests.length,1);assert.equal(r.orders.length,1);
+    const firstOrder=r.orders[0];
+    // The montage changed mode while the previous locate controls still hold
+    // the old route. The next actual helper must replace that route/account.
+    r.select(second,'AAA');r.position(second,'AAA',0);r.run('Short T1 Bid');
+    assert.equal(r.locateRequests.length,2);assert.equal(r.orders.length,2);
+    assert.equal(r.locateRequests[1].account,second);
+    assert.equal(r.locateRequests[1].route,second==='TRSIM'?'TESTSL':'STG');
+    assert.equal(r.orders[1].Account,second);
+    assert.equal(firstOrder.canceled,undefined);
+    assert.equal(r.primaryInputs.share,777);assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+}
+
 test('auto-locate sufficient existing shares sends no locate request',()=>{
   const r=runtime();enableAutoLocate(r);r.locates.set('LIVE|AAA',100);
   r.run('Short T1 Bid');

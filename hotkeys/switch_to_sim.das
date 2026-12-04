@@ -4,7 +4,7 @@
 // =====================
 // Switches UI filters and montage accounts to SIM,
 // then updates the AcctState chart button inline
-// and re-initializes session equity.
+// and refreshes Short Locate with a route-specific inquiry.
 
 // --- Get current account from Primary_OE ---
 $M = GetWindowObj("Primary_OE");
@@ -66,4 +66,26 @@ if (StrFind($account, "TR") == -1)
         }
     }
 
+}
+
+// Resynchronize even when this mode is already selected. Verify the actual
+// montage account before copying it; a failed account switch must not retarget
+// Short Locate or send an inquiry on the wrong account.
+if (StrTrim("" + $M.Account) == "%%SIMULATED%%")
+{
+    FocusWindow Primary_OE;
+    FillLocate;
+    $M.AutoLocateRoute = "TESTSL";
+    // FillLocate sets the account first; LocateInquire uses that selected account.
+    // The inquiry also selects the visible route. No AutoLocate/LocateLowest is run.
+    $modeLocateShares = $M.Share;
+    $modeLocateSymbol = StrTrim("" + $M.Symb);
+    if ($modeLocateShares > 0 && StrLen($modeLocateSymbol) > 0)
+    {
+        $M.Exec("LocateInquire TESTSL " + $modeLocateShares + ";");
+    }
+    else
+    {
+        MsgLog("Short Locate inquiry skipped: select a symbol and positive share quantity in Primary_OE.");
+    }
 }

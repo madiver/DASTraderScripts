@@ -35,7 +35,7 @@ Serious about day trading? You can find me on Discord here:  https://discord.gg/
 
 ## Requirements
 
-- Requires DAS advanced hotkey scripting with AccountObj.GetPosition and NewUserObj support (installed target: DAS Trader Pro 5.8.4.4). Script regressions use an in-memory model; execution in this DAS build must be checked separately in SIM.
+- Requires DAS advanced hotkey scripting with AccountObj.GetPosition, NewUserObj, Montage.Exec, AutoLocateRoute and LocateInquire support. Training-account locates require TESTSL support in the broker's DAS build. Confirm these features on your installation; source tests do not establish broker support.
 - DAS Hotkey Tools VS Code extension (https://github.com/madiver/dasVSide)
 - DAS Trader Pro configuration (https://github.com/madiver/DASTraderConfig)
 
@@ -50,7 +50,7 @@ Serious about day trading? You can find me on Discord here:  https://discord.gg/
 Historical rollback checks used `Hotkey-20261015-062456.htk`; that comparison
 is not a claim that the current map or scripts still match it. Later changes
 include signed offsets, short protection, and independent entry timeouts. The
-current canonical map has 114 entries: 96 bound and 18 internal/unbound helpers.
+current canonical map has 117 entries: 98 bound and 19 internal/unbound helpers.
 
 When upgrading from an older coordinator installation, first be flat with no working orders.
 Replace both the hotkey file and the complete Timer Event Script, save the
@@ -129,6 +129,40 @@ Short orders: Ask, Short orders: Ask offset, Short orders: Bid, Short orders: Bi
 - These scripts use `$orderRoute` and `DAY+`. They bypass long-side entry guards; the short timer arms enabled stop-loss and take-profit protection after actual fills. Confirm locate availability, broker routing, and short-sale restrictions before use.
 - `Cancel All` cancels short-side working orders and restores enabled stop protection after BUY cancellations finish. `GTFO` exits the full signed position using up to a $0.50 cushion below Bid for longs or above Ask for shorts, independently capped at 5% by `$gtfoOffsetMaxPct`. At a $0.20 quote this gives a $0.19 sell or $0.21 cover limit. AUTOL urgent routing remains BESTL; manual mode retains `$gtfoRoute`.
 
+## Short locates and account switching
+
+The page 5 **AL OFF / AL ON** control defaults to OFF. When ON, all 16 manual
+short-entry scripts check remaining locates for the selected account and symbol
+before canceling orders. They request only a shortage and wait for enough
+confirmed availability before sending the short.
+
+The price cap is the lowest of **0.5% of current Last**, **$0.05/share**, and
+**$15 divided by the shares being located**, rounded down to $0.0001/share.
+Also set **Short Locate → Configure → Single Locate Max Cost$ = 15** for the
+native fee-inclusive limit. Leave **Hide TESTSL** unchecked. The reference
+routes are **STG for live** and **TESTSL for SIM**; verify availability with your
+broker and update the helper and mode-switch scripts consistently if needed.
+Locate routes are separate from the short order's execution route.
+
+**Switch to Live** and **Switch to Sim** now synchronize an existing Short
+Locate account from `Primary_OE`, then send a route-specific `LocateInquire`
+using the montage symbol and positive Share quantity. The inquiry selects the
+visible route. A blank symbol or nonpositive quantity skips the inquiry and
+logs a message. Re-selecting the current mode also sends the inquiry. This
+happens even with AL OFF; the AL toggle controls locating before a short entry.
+
+Mode switching therefore sends a real broker inquiry. It does not invoke
+`AutoLocate` or `LocateLowest`, but offer-mode vendor responses can produce
+locates, including zero-fee fills. Keep both routes available: a missing route
+can leave the previous selection in place. See the [locate workflow and
+limits](USERGUIDE.md#automatic-short-locates) and [mode-switch behavior](USERGUIDE.md#utilities--toggles).
+
+Windows account/route refresh was reported working on 2026-12-04. This report
+establishes that UI workflow, not a guarantee of fees, fills, or support on all
+brokers and DAS versions. The Windows scripts are the compatibility baseline;
+alternative hosts must implement the same DAS commands. No alternative-host
+binary or installed-app qualification is included in this repository.
+
 ## Fixed Stops
 
 Ordinary Bid- sells use the same percentage-capped cushion, referenced to Bid.
@@ -154,7 +188,16 @@ and test hotkeys before use in DAS Trader.
 
 ## Script regression checks
 
-Run `node tools/tests/trade-isolation.test.cjs`. The harness executes the DAS source decisions against signed positions, orders, alerts, and montage changes in memory. It does not connect to DAS, send real orders, or validate broker execution.
+With Node.js and Git installed, run from the repository root:
+
+```sh
+node tools/tests/trade-isolation.test.cjs
+node --test tools/tests/account-mode.test.cjs tools/tests/swap-internal.test.cjs tools/tests/public-content.test.cjs
+```
+
+The current canonical source passes 983 trade-isolation scenarios, 28 account-mode
+checks, 33 swap-window checks and three publication/privacy checks. The fixtures
+execute source decisions in memory; they do not connect to DAS, send inquiries or orders, or validate broker execution.
 
 ## Entry timeout selectors
 
@@ -172,36 +215,29 @@ The timer must remain installed and running in both entry modes.
 Compile and install the updated canonical keymap before using these buttons.
 Long presets use Ctrl+Alt+Shift+F9–F12; shorts use Ctrl+Alt+F9–F12,
 in the displayed choice order. LOAD CFG resets both DAS defaults and both timeout
-displays to 10s. The buttons share reset-only Toggle Group 5, with sync across
-keys off so LONG and SHORT still cycle independently. Offset controls retain
-their separate groups 3 and 4 and existing reset values.
+displays to 10s. The Windows reference uses reset-only Toggle Group 5, with sync across
+keys off so LONG and SHORT cycle independently. The Mac reference uses Group 4.
+See the platform-specific [reset mapping](assets/streamdeck/README.md#load-cfg-defaults).
 Button state is maintained by Stream Deck, not read back from DAS. Restarting
 DAS or running Set Global Variables directly does not reset the displays; use
 LOAD CFG or select explicit timeout presets to align them with DAS.
 
 ## Documentation and deployment status
 
-Reviewed against source on **2026-10-29**. [USERGUIDE.md](USERGUIDE.md) explains
+Reviewed against source on **2026-12-04**. [USERGUIDE.md](USERGUIDE.md) explains
 current behavior and lists every mapped hotkey. `keymap.yaml` and
 `hotkeys/set_global_variables.das` are authoritative for bindings/defaults;
 [CHANGELOG.md](CHANGELOG.md) records history, including superseded behavior.
 [TODO.md](TODO.md) contains proposals, not enabled safeguards.
 
 Stream Deck profiles and compiled hotkeys are external installation artifacts.
-The [Stream Deck setup notes](assets/streamdeck/README.md) describe the local
-button layout and limitations; cloning this repository does not install them.
-The timeout installation record last reported Advanced Toggles activation
-blocked by missing ownership verification. That is a dated local verification
-result, not a live account-status check. Source regressions do not qualify
-hardware button dispatch or broker execution. Compile/install and verify through
-your normal DAS/SIM workflow; this documentation review did not change DAS or
-Stream Deck configuration.
-
-The generated graph, report, and HTML under `graphify-out/` describe an earlier
-extraction snapshot. [pending-refresh.json](graphify-out/pending-refresh.json)
-records the timeout-source and documentation scope still needing a DAS-aware
-extraction/semantic merge. Use those outputs for navigation and verify claims
-against current source; they are not current operational documentation.
+The [Stream Deck setup notes](assets/streamdeck/README.md) explain the reference
+layout, shortcuts, colors and reset groups. Cloning this repository does not
+install profiles, a plugin or hotkeys. Configure your own account identifiers
+through the extension's local settings, or replace the documented placeholders
+when copying scripts manually. Never commit a compiled keymap or account-specific
+configuration. Local installation records and development-tool artifacts are
+excluded from version control.
 
 Order-object scripts do not explicitly request a display quantity. Full display,
 hidden orders, and reserve-order support have not been established for the

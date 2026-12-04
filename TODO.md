@@ -1,6 +1,6 @@
 # TODO
 
-Feature candidates (risk & discipline guards), reviewed 2026-10-29. None of
+Feature candidates (risk & discipline guards), reviewed 2026-12-04. None of
 these proposals is implemented by the current scripts. API availability and
 event semantics must be verified against the installed DAS version before
 designing a guard; intent/arming alone is not evidence that a stop filled.
