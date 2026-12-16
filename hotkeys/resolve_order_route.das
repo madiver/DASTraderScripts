@@ -42,16 +42,21 @@ if ($autoRouteAdding == 1) {
     MsgLog("AUTOL -> ARCA1L: expected adding liquidity at limit " + $routeLimit + ".");
     return;
 }
-// SMRT is flat $0.0015/share at all prices (broker confirmation).
+// Ocean One schedule dated 2026-12-15; SMRT remains flat $0.0015/share.
+// Use the synchronized DAS market clock (ET), not the computer's local clock.
 // Compare costs directly so equality selects BEST without a rounded threshold.
 if ($autoRoutePrice >= 1) {
-    // FREE1L remains a manual preset; AUTOL uses BESTL at $1 and above.
+    $autoRouteSecond = GetSecond() % 86400;
+    $autoRouteBestFee = 0.0025;
+    if ($autoRouteSecond >= 34200 && $autoRouteSecond < 57600) {
+        $autoRouteBestFee = 0.0010;
+    }
+} else {
+    $autoRouteBestFee = $autoRoutePrice * 0.0045;
+}
+if ($autoRouteBestFee <= 0.0015) {
     $resolvedOrderRoute = "BESTL";
 } else {
-    if ($autoRoutePrice * 0.0036 <= 0.0015) {
-        $resolvedOrderRoute = "BESTL";
-    } else {
-        $resolvedOrderRoute = "SMRTL";
-    }
+    $resolvedOrderRoute = "SMRTL";
 }
 MsgLog("AUTOL -> " + $resolvedOrderRoute + " at expected price " + $autoRoutePrice + ".");

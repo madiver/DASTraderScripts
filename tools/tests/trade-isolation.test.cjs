@@ -946,13 +946,68 @@ for(const preset of ['Set Order Route SMRTL','Set Order Route AUTOL']) {
     assert.equal(o.Route,preset==='Set Order Route AUTOL'?'ARCA1L':'SMRTL');
   });
 }
-for(const price of [0.1,0.4166,5/12,0.4167,0.75,0.9999,1,1.01,100]) {
-  for(const side of ['B','S','SS']) test('AUTOL fee band '+price+' '+side,()=>{
-    const r=runtime();r.run('Set Order Route AUTOL');
-    const expected=price>=1?'BESTL':price<=5/12?'BESTL':'SMRTL';
-    assert.equal(resolveRoute(r,{side,limit:price,bid:price,ask:price}),expected);
-    assert.equal(r.ctx.$orderRoute,'AUTOL');assert.equal(r.orders.length,0);
-  });
+for(const seconds of [4*3600,10*3600,18*3600]) {
+  for(const price of [0.1,0.3333,1/3,0.3334,0.4,5/12,0.75,0.9999,1,1.01,100]) {
+    for(const side of ['B','S','SS']) test('AUTOL fee band '+price+' '+side+' at '+seconds,()=>{
+      const r=runtime();r.seconds=seconds;r.run('Set Order Route AUTOL');
+      const expected=price>=1?(seconds===10*3600?'BESTL':'SMRTL'):price<=1/3?'BESTL':'SMRTL';
+      assert.equal(resolveRoute(r,{side,limit:price,bid:price,ask:price}),expected);
+      assert.equal(r.ctx.$orderRoute,'AUTOL');assert.equal(r.orders.length,0);
+    });
+  }
+}
+for(const side of ['B','S','SS']) test('AUTOL samples each submission across ET session boundaries '+side,()=>{
+  const r=runtime();
+  for(const [seconds,expected] of [[14399,'SMRTL'],[14400,'SMRTL'],[34199,'SMRTL'],
+    [34200,'BESTL'],[57599,'BESTL'],[57600,'SMRTL'],[71999,'SMRTL'],[72000,'SMRTL'],
+    [86399,'SMRTL'],[86400,'SMRTL'],[86400+34200,'BESTL']]) {
+    r.seconds=seconds;
+    assert.equal(resolveRoute(r,{side,limit:10,bid:10,ask:10}),expected,'second '+seconds);
+    assert.equal(r.ctx.$orderRoute,'AUTOL');
+  }
+});
+test('AUTOL normalizes a native clock sample beyond one day',()=>{
+  const r=runtime();r.ctx.GetSecond=()=>86400+34200;
+  assert.equal(resolveRoute(r,{limit:10,bid:10,ask:10}),'BESTL');
+  r.ctx.GetSecond=()=>86400+57600;
+  assert.equal(resolveRoute(r,{limit:10,bid:10,ask:10}),'SMRTL');
+});
+test('AUTOL taking uses the opposite quote fee band across one dollar in extended hours',()=>{
+  const r=runtime();r.seconds=7*3600;
+  assert.equal(resolveRoute(r,{limit:1.1,bid:0.29,ask:0.3}),'BESTL');
+  assert.equal(resolveRoute(r,{side:'S',limit:0.3,bid:1.02,ask:1.03}),'SMRTL');
+  assert.equal(resolveRoute(r,{side:'SS',limit:0.3,bid:1.02,ask:1.03}),'SMRTL');
+});
+test('AUTOL urgent, passive, sub-dollar and manual routes do not require a session clock',()=>{
+  const r=runtime();r.ctx.GetSecond=()=>{throw new Error('Session clock must not be read');};
+  assert.equal(resolveRoute(r,{urgent:1,limit:0,bid:0,ask:0}),'BESTL');
+  assert.equal(resolveRoute(r,{limit:9,bid:10,ask:10.02}),'ARCA1L');
+  assert.equal(resolveRoute(r,{limit:0.3,bid:0.3,ask:0.3}),'BESTL');
+  assert.equal(resolveRoute(r,{limit:0.4,bid:0.4,ask:0.4}),'SMRTL');
+  r.run('Set Order Route ARCA1L');
+  assert.equal(resolveRoute(r,{limit:0,bid:0,ask:0}),'ARCA1L');
+});
+for(const seconds of [7*3600,10*3600,17*3600]) {
+  for(const label of [...scripts.keys()].filter(v=>/^(Buy .* SL|Sell |Cover |Short T)/.test(v))) {
+    test(label+' applies current AUTOL fees at '+seconds,()=>{
+      const r=runtime();r.seconds=seconds;r.quote('AAA',10,10.02,10);
+      r.position('LIVE','AAA',label.startsWith('Sell ')?100:label.startsWith('Cover ')?-100:0,10);
+      r.run(label);assert.equal(r.orders.length,1);
+      const o=r.orders[0];const adding=o.Side==='B'?o.Price<10.02:o.Price>10;
+      assert.equal(o.Route,adding?'ARCA1L':seconds===10*3600?'BESTL':'SMRTL');
+      assert.equal(r.ctx.$orderRoute,'AUTOL');assert.equal(r.ctx.$tradeActionDepth,0);
+    });
+  }
+}
+for(const seconds of [7*3600,10*3600,17*3600]) {
+  for(const label of ['GTFO','Hijack Exit']) {
+    for(const share of [100,-100]) test(label+' preserves AUTOL urgent BESTL at '+seconds+' for '+share,()=>{
+      const r=runtime();r.seconds=seconds;r.position('LIVE','AAA',share,10);
+      r.ctx.$hijackProtection=1;r.ctx.$maxPositionSize=50;
+      r.run(label);assert.equal(r.orders.length,1);assert.equal(r.orders[0].Route,'BESTL');
+      assert.equal(r.ctx.$orderRoute,'AUTOL');
+    });
+  }
 }
 test('AUTOL uses opposite quote for marketable orders and ARCA for resting orders',()=>{
   const r=runtime();r.run('Set Order Route AUTOL');
@@ -1401,7 +1456,7 @@ test('RESET STOP LOSS and full BE retain an existing short TP alert when TP is o
   r.run('Set Auto Stop BE 1/1');assert.equal([...r.alerts.values()][0],alert);
   assert.equal(r.state('LIVE','AAA').tpRevision,revision);
 });
-for(const [ask,avg,expected] of [[9.5,10,'BESTL'],[0.65,0.75,'SMRTL'],[0.4,0.5,'BESTL']]) {
+for(const [ask,avg,expected] of [[9.5,10,'BESTL'],[0.65,0.75,'SMRTL'],[0.4,0.5,'SMRTL'],[0.3,0.5,'BESTL']]) {
   test('short TP buys at Ask '+ask+' through the existing AUTOL fee bands',()=>{
     const r=runtime();r.position('LIVE','AAA',-100,avg);r.quote('AAA',ask-0.01,ask,ask-0.01);
     r.ctx.$stopLossTrigger=0.1;r.run('Set Take Profit');r.execute([...r.alerts.values()][0].Script);
