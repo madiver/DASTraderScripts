@@ -2203,6 +2203,116 @@ test('auto-locate deadline remains bounded across midnight',()=>{
   assert(r.logs.some(line=>line.includes('after fifteen seconds')));
 });
 
+
+// Direct exits must not enter the Montage's BUY/SELL/Reverse path. This trap
+// verifies which API our scripts use; it does not emulate DAS trigger validation.
+const coverButtons=[...scripts.keys()].filter(label=>label.startsWith('Cover '));
+function trapMontageSubmission(r) {
+  r.ctx.NativeReverse=()=>{throw new Error('Exit invoked Montage submission/entry triggers');};
+}
+function afterRoute(r, f) {
+  const run=r.ctx.ExecHotkey;
+  r.ctx.ExecHotkey=label=>{run(label);if(label==='Resolve Order Route')f();};
+}
+for(const label of coverButtons) {
+  const divisor=Number(label.match(/1\/(\d)/)[1]);
+  for(const signedSize of [-101,101,-1,1]) test(label+' direct exit preserves signed sizing '+signedSize,()=>{
+    const r=runtime();r.select('TRSIM','AAA');r.position('TRSIM','AAA',signedSize,10);
+    r.ctx.$orderRoute='ARCA1L';trapMontageSubmission(r);r.run(label);
+    assert.equal(r.orders.length,1);const o=r.orders[0];
+    assert.equal(o.Account,'TRSIM');assert.equal(o.Symbol,'AAA');
+    assert.equal(o.Side,signedSize<0?'B':'S');
+    assert.equal(o.Share,Math.max(1,Math.floor(Math.abs(signedSize)/divisor)));
+    assert.equal(o.Type,'L');assert.equal(o.Tif,'DAY+');assert.equal(o.Route,'ARCA1L');
+    assert.equal(o.Price,label.endsWith('Bid')?10:10.12);
+    assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+  for(const phase of ['cancel wait','route resolution']) {
+    for(const remaining of [-29,0,20]) test(label+' direct exit rechecks signed size '+remaining+' after '+phase,()=>{
+      const r=runtime();r.position('LIVE','AAA',-101,10);trapMontageSubmission(r);
+      const change=()=>r.position('LIVE','AAA',remaining,10);
+      if(phase==='cancel wait')r.waitHook=change;else afterRoute(r,change);
+      r.run(label);
+      assert.equal(r.orders.length,remaining<0?1:0);
+      if(remaining<0)assert.equal(r.orders[0].Share,Math.max(1,Math.floor(-remaining/divisor)));
+      assert.equal(r.ctx.$tradeActionDepth,0);
+    });
+    for(const change of ['account','symbol']) test(label+' direct exit rejects changed '+change+' after '+phase,()=>{
+      const r=runtime();r.position('LIVE','AAA',-101,10);r.position('TRSIM','AAA',-999,10);
+      r.position('LIVE','BBB',-999,20);r.quote('BBB',20,20.02,20);trapMontageSubmission(r);
+      const switchContext=()=>r.select(change==='account'?'TRSIM':'LIVE',change==='symbol'?'BBB':'AAA');
+      if(phase==='cancel wait')r.waitHook=switchContext;else afterRoute(r,switchContext);
+      r.run(label);assert.equal(r.orders.length,0);assert.equal(r.ctx.$tradeActionDepth,0);
+    });
+  }
+  for(const phase of ['initial read','final read']) test(label+' direct exit fails closed on unavailable '+phase,()=>{
+    const r=runtime();r.position('LIVE','AAA',-100,10);trapMontageSubmission(r);
+    const missing=()=>{r.missing.add('LIVE|AAA');r.availableOverride=0;};
+    if(phase==='initial read')missing();else afterRoute(r,missing);
+    r.run(label);assert.equal(r.orders.length,0);
+    if(phase==='initial read')assert.equal(r.cancels.length,0);
+    assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+  test(label+' direct exit leaves flat accounts untouched',()=>{
+    const r=runtime();trapMontageSubmission(r);r.run(label);
+    assert.equal(r.orders.length,0);assert.equal(r.cancels.length,0);
+    assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+  test(label+' direct exit retains short stops and TP independently across accounts and symbols',()=>{
+    const r=runtime();r.ctx.$useAutoStop='Yes';r.ctx.$useTakeProfit='Yes';
+    r.position('LIVE','BBB',-40,20);r.quote('BBB',20,20.02,20);r.select('LIVE','BBB');r.run('Set Auto Stop');
+    r.position('TRSIM','AAA',80,30);r.quote('AAA',30,30.02,30);r.select('TRSIM','AAA');r.run('Set Auto Stop');r.run('Set Take Profit');
+    const unrelated=r.orders.slice(), unrelatedAlerts=[...r.alerts.values()];
+    r.position('LIVE','AAA',-100,10);r.quote('AAA',10,10.02,10);r.select('LIVE','AAA');r.run('Set Auto Stop');
+    trapMontageSubmission(r);r.run(label);const cover=r.orders.at(-1);
+    assert.equal(cover.Type,'L');assert.equal(cover.Account,'LIVE');assert.equal(cover.Symbol,'AAA');
+    const n=r.orders.length;
+    r.tick();assert.equal(r.orders.length,n,'no new short stop while cover is working');
+    const fill=Math.max(1,Math.floor(cover.Share/2));
+    cover.Open=cover.Share-fill;r.position('LIVE','AAA',-100+fill,10);
+    r.select('TRSIM','AAA');r.tick();assert.equal(r.orders.length,n,'partial cover still working');
+    cover.Open=0;cover.Status='Canceled';r.tick();r.tick();
+    const stop=r.orders.at(-1);assert.equal(stop.Side,'B');assert.equal(stop.Type,'SLP');
+    assert.equal(stop.Account,'LIVE');assert.equal(stop.Symbol,'AAA');assert.equal(stop.Share,100-fill);
+    const target=r.state('LIVE','AAA');assert(r.alerts.has(target.tpName));
+    assert.equal(r.alerts.get(target.tpName).condition.op,'<');
+    for(const o of unrelated)assert.equal(o.canceled,undefined);
+    for(const a of unrelatedAlerts)assert.equal(r.alerts.get(a.Name),a);
+    assert(r.cancels.filter(c=>c.symbol==='AAA'&&c.account==='LIVE').length>0);
+  });
+  test(label+' direct exit restores short protection after rejection without retrying exit',()=>{
+    const r=runtime();r.position('LIVE','AAA',-100,10);r.ctx.$useAutoStop='Yes';r.ctx.$useTakeProfit='Yes';
+    r.sendHook=o=>{if(o.Type==='L'){o.Open=0;o.Status='Rejected';}};
+    trapMontageSubmission(r);r.run(label);r.tick();r.tick();
+    assert.equal(r.orders.filter(o=>o.Type==='L').length,1);
+    assert.equal(r.orders.at(-1).Type,'SLP');assert.equal(r.orders.at(-1).Share,100);
+    assert(r.alerts.has(r.state('LIVE','AAA').tpName));
+  });
+}
+for(const label of [...manualExits,'GTFO','Hijack Exit']) test(label+' never invokes Montage entry triggers',()=>{
+  const r=runtime();r.position('LIVE','AAA',label.startsWith('Cover ')?-100:100,10);
+  r.ctx.$hijackProtection=1;r.ctx.$maxPositionSize=50;
+  trapMontageSubmission(r);r.run(label);assert.equal(r.orders.length,1);
+});
+for(const signedSize of [-100,100]) {
+  test('direct hijack preserves urgent route and cushion for '+signedSize,()=>{
+    const r=runtime();r.position('LIVE','AAA',signedSize,10);r.ctx.$hijackProtection=1;r.ctx.$maxPositionSize=50;
+    trapMontageSubmission(r);r.run('Hijack Exit');const o=r.orders[0];
+    assert.equal(r.orders.length,1);assert.equal(o.Side,signedSize<0?'B':'S');assert.equal(o.Share,100);
+    assert.equal(o.Account,'LIVE');assert.equal(o.Symbol,'AAA');assert.equal(o.Route,'BESTL');
+    assert.equal(o.Type,'L');assert.equal(o.Tif,'DAY+');assert.equal(o.Price,signedSize<0?10.12:9.9);
+  });
+  for(const remaining of [0,-20,20]) test('direct hijack checks latest signed size '+signedSize+' to '+remaining,()=>{
+    const r=runtime();r.position('LIVE','AAA',signedSize,10);r.ctx.$hijackProtection=1;r.ctx.$maxPositionSize=50;
+    const round=r.ctx.Round;let changed=false;
+    r.ctx.Round=(...args)=>{if(!changed){changed=true;r.position('LIVE','AAA',remaining,10);}return round(...args);};
+    trapMontageSubmission(r);r.run('Hijack Exit');
+    const send=remaining*signedSize>0;assert.equal(r.orders.length,send?1:0);
+    if(send)assert.equal(r.orders[0].Share,Math.abs(remaining));
+    assert.equal(r.ctx.$tradeActionDepth,0);
+  });
+}
+
 // Syntax-check all mapped scripts after translating native DAS statements.
 for(const f of new Set(scripts.values())) new vm.Script('(function(){'+translate(fs.readFileSync(path.join(root,f),'utf8'))+'})()',{filename:f});
 console.log(`${count} trade-isolation regression scenarios passed; ${scripts.size} hotkeys parsed.`);

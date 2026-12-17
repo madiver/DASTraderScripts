@@ -9,9 +9,9 @@ if ($tradeActionDepth == 1) { $tradeActionUntil = GetSecond() + 30; }
 // COVER 1/2 AT ASK+
 // Group: Cover orders: Ask+
 // =====================
-// Cancels current-symbol orders and uses DAS native Reverse for 1/2 at Ask plus the percentage-capped exit cushion.
-// For a short position, Reverse sends a buy for the requested partial quantity.
-// Like Cover 1/1, native Reverse also reduces a long if invoked while long.
+// Cancels current-symbol orders and submits an explicit account-bound limit.
+// Preserve direction-aware closing without inheriting Montage entry triggers.
+// Cancellation and submission are not atomic; an older order can still fill.
 
 FocusWindow Primary_OE;
 
@@ -41,23 +41,21 @@ if (Ask <= 0) {
     return;
 }
 
-// Do not cancel symbol orders while flat. Native Pos supplies absolute quantity.
-if (Pos <= 0) {
-    ExecHotkey("End Trade Action");
-    return;
-}
-
-// Cancel pending entries/covers before DAS resolves the current position size.
-$scopedAccountObj = GetAccountObj($myAcc);
-if (!IsObj($scopedAccountObj)) {
-    ExecHotkey("End Trade Action");
-    return;
-}
-$scopedAccountObj.CancelOrder("BUY|SELL", $mySym, 0);
+// Bind the signed account position before cancelling; never trade an unknown
+// position or switch to the opposite direction after a racing fill.
 SetVar("TRADE_CONTEXT_ACCOUNT", $myAcc);
 SetVar("TRADE_CONTEXT_SYMBOL", $mySym);
 ExecHotkey("Load Trade Context");
-if ($tradeContextValid == 1) { ExecHotkey("Invalidate Trade Alerts"); }
+if ($tradeContextValid != 1 || $tradePositionValid != 1 || $posNow == 0) {
+    ExecHotkey("End Trade Action");
+    return;
+}
+$coverAccount = $trade.account;
+$coverSymbol = $trade.symbol;
+$coverDirection = 1;
+if ($posNow < 0) { $coverDirection = -1; }
+$tradeAccountObj.CancelOrder("BUY|SELL", $coverSymbol, 0);
+ExecHotkey("Invalidate Trade Alerts");
 Wait(100);
 
 $symNow = StrTrim("" + $M.Symb);
@@ -66,17 +64,6 @@ if ($symNow != $mySym || StrTrim("" + $M.Account) != $myAcc) {
     ExecHotkey("End Trade Action");
     return;
 }
-// Size from the current absolute position after cancelling older orders.
-$coverPos = Pos;
-if ($coverPos <= 0) {
-    ExecHotkey("End Trade Action");
-    return;
-}
-$coverQty = $coverPos * 0.5;
-$coverQty = $coverQty - ($coverQty % 1);
-if ($coverQty < 1) { $coverQty = 1; }
-if ($coverQty > $coverPos) { $coverQty = $coverPos; }
-
 $coverAsk = Ask;
 if ($coverAsk <= 0) {
     MsgBox("Cover 1/2 aborted: Ask is unavailable after cancelling orders.");
@@ -119,6 +106,7 @@ $px = Price;
 // Resolve AUTOL immediately before this submission; manual routes pass through.
 $routeRequest = $orderRoute;
 $routeSide = "B";
+if ($coverDirection > 0) { $routeSide = "S"; }
 $routeLimit = Price;
 $routeBid = Bid;
 $routeAsk = Ask;
@@ -128,17 +116,40 @@ if ($resolvedOrderRoute == "") {
     ExecHotkey("End Trade Action");
     return;
 }
-ROUTE=$resolvedOrderRoute;
-Share=$coverQty;
-TIF=DAY+;
-SEND=Reverse;
-if (($useAutoStop == "Yes" || $useTakeProfit == "Yes") && $tradeContextValid == 1) {
+// Recheck identity and signed size immediately before creating the order.
+// Use the fresh remaining size for every fraction, including full exits.
+if (StrTrim("" + $M.Account) != $coverAccount || StrTrim("" + $M.Symb) != $coverSymbol) {
+    MsgLog("Cover aborted: montage account or symbol changed before submission.");
+    ExecHotkey("End Trade Action");
+    return;
+}
+ExecHotkey("Read Position Only");
+if ($tradePositionValid != 1 || $posNow * $coverDirection <= 0) {
+    ExecHotkey("End Trade Action");
+    return;
+}
+$coverPos = $posNow * $coverDirection;
+$coverQty = $coverPos / 2;
+$coverQty = $coverQty - ($coverQty % 1);
+if ($coverQty < 1) { $coverQty = 1; }
+if ($coverQty > $coverPos) { $coverQty = $coverPos; }
+$coverOrder = NewOrderObj();
+$coverOrder.Account = $coverAccount;
+$coverOrder.Symbol = $coverSymbol;
+$coverOrder.Route = $resolvedOrderRoute;
+$coverOrder.Tif = "DAY+";
+$coverOrder.Side = $routeSide;
+$coverOrder.Type = "L";
+$coverOrder.Price = $px;
+$coverOrder.Share = $coverQty;
+$coverOrder.Send();
+if (($useAutoStop == "Yes" || $useTakeProfit == "Yes") && $tradeContextValid == 1 && $coverDirection < 0) {
     // The timer waits for working BUY orders before protecting remaining shorts.
     $trade.active = 1;
     $trade.shortWatch = 1;
     $trade.shortCoverPending = 1;
 }
 
-MsgLog("Cover 1/2: submitted " + $coverQty + "-share Reverse for " + $mySym + " at Ask+ " + $px + " via " + $resolvedOrderRoute + ".");
+MsgLog("Cover 1/2: submitted " + $coverQty + "-share direct exit for " + $mySym + " at Ask+ " + $px + " via " + $resolvedOrderRoute + ".");
 
 ExecHotkey("End Trade Action");

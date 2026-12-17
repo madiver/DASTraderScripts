@@ -47,7 +47,7 @@ Important: update `$TRSIM` and `$LIVEACT` in `hotkeys/set_global_variables.das` 
 
 By default (`$useTimerArming = 1`), a buy hotkey sends the limit order, records entry context, and returns immediately. A timer-driven handler arms stop loss / take profit on the first 1-second tick that sees a clean fresh fill. If there are working SELLs, or this is a scale-in, it cancels existing SELLs and submits replacement protection on a subsequent tick. A bounded order-history check falls back to ordinary cancellation staging if it cannot prove that no working SELL exists. If position size increases on later ticks, the handler resizes the stop and only re-arms TP when the TP reset conditions are met. If no fill appears within its captured `$longEntryTimeoutSeconds` (unless 0/INDEF), it cancels the working buy order and clears pending state. With `$useTimerArming = 0`, buy hotkeys poll for actual fills up to `$maxPolls * $pollMs` and cancel any remainder before protecting shares received. With no fill and an open order after that bounded poll, they return and leave the captured entry deadline to the timer, including INDEF. They do not add the former 1,000 ms padding wait before protection. A second inline buy in the same account/symbol is blocked during `$entryCooldownSeconds` instead; this uses whole-second clock values, not millisecond precision.
 
-Automatic TP exits and half/quarter long sells use timer-managed fill monitoring, regardless of `$useTimerArming`. Native manual covers are different: they have no scripted fill deadline, and short protection waits for working BUY orders to finish/cancel. Keep the current Timer Event Script installed and enabled in both entry modes.
+Automatic TP exits and half/quarter long sells use timer-managed fill monitoring, regardless of `$useTimerArming`. Manual covers are different: they have no scripted fill deadline, and short protection waits for working BUY orders to finish/cancel. Keep the current Timer Event Script installed and enabled in both entry modes.
 
 Short fills and stop resizing also use the timer, independently of `$useTimerArming`.
 With stops enabled, the first observed partial fill receives protection; later
@@ -138,7 +138,7 @@ Order fill polling:
 - `$pollMs`: polling interval in milliseconds.
 - `$maxPolls`: maximum inline buy fill polls before returning to timer monitoring if the order is still open with no fill. It is not the long-entry cancellation deadline.
 - `$longEntryTimeoutSeconds` / `$shortEntryTimeoutSeconds`: independent no-fill entry deadlines captured at submission; presets are 1, 5, 10, 15, 30 seconds and 0 (INDEF). Both default to 10.
-- Half/quarter long sells use `($maxPolls * $pollMs) / 1000` as their timer-managed exit deadline (default 2 seconds); automatic TP exits use 3 seconds. Native manual covers do not use those deadlines.
+- Half/quarter long sells use `($maxPolls * $pollMs) / 1000` as their timer-managed exit deadline (default 2 seconds); automatic TP exits use 3 seconds. Manual covers do not use those deadlines.
 - `$entryCooldownSeconds`: minimum difference between whole-second send timestamps
   for inline entries in the same account/symbol (default `1`; `0` disables it).
   This guard returns immediately and does not delay stop arming.
@@ -320,12 +320,12 @@ scripts rather than direct invocation.
 | `Alt+Ctrl+Shift+F6` | `hotkeys/short_tier2_bid_minus.das` | Sell short Tier 2 at Bid plus the signed BID entry offset, with automatic stops when enabled. |
 | `Alt+Ctrl+Shift+F7` | `hotkeys/short_tier3_bid_minus.das` | Sell short Tier 3 at Bid plus the signed BID entry offset, with automatic stops when enabled. |
 | `Alt+Ctrl+Shift+F8` | `hotkeys/short_tier4_bid_minus.das` | Sell short Tier 4 at Bid plus the signed BID entry offset, with automatic stops when enabled. |
-| `Alt+Ctrl+Shift+C` | `hotkeys/cover_1_1_ask.das` | Cover the full short position at Ask plus the capped exit cushion using DAS Reverse. |
-| `Alt+Ctrl+Shift+X` | `hotkeys/cover_1_2_ask.das` | Cover half the current position at Ask plus the capped exit cushion using DAS Reverse. |
-| `Alt+Ctrl+Shift+Z` | `hotkeys/cover_1_4_ask.das` | Cover a quarter of the current position at Ask plus the capped exit cushion using DAS Reverse. |
-| `Alt+Ctrl+Shift+N` | `hotkeys/cover_1_1_bid.das` | Cover the full position at bid with no offset using DAS Reverse. |
-| `Alt+Ctrl+Shift+B` | `hotkeys/cover_1_2_bid.das` | Cover half the position at bid with no offset using DAS Reverse. |
-| `Alt+Ctrl+Shift+V` | `hotkeys/cover_1_4_bid.das` | Cover a quarter of the position at bid with no offset using DAS Reverse. |
+| `Alt+Ctrl+Shift+C` | `hotkeys/cover_1_1_ask.das` | Cover the full short position at Ask plus the capped exit cushion with a direct account-bound limit order. |
+| `Alt+Ctrl+Shift+X` | `hotkeys/cover_1_2_ask.das` | Cover half the current position at Ask plus the capped exit cushion with a direct account-bound limit order. |
+| `Alt+Ctrl+Shift+Z` | `hotkeys/cover_1_4_ask.das` | Cover a quarter of the current position at Ask plus the capped exit cushion with a direct account-bound limit order. |
+| `Alt+Ctrl+Shift+N` | `hotkeys/cover_1_1_bid.das` | Cover the full position at bid with no offset with a direct account-bound limit order. |
+| `Alt+Ctrl+Shift+B` | `hotkeys/cover_1_2_bid.das` | Cover half the position at bid with no offset with a direct account-bound limit order. |
+| `Alt+Ctrl+Shift+V` | `hotkeys/cover_1_4_bid.das` | Cover a quarter of the position at bid with no offset with a direct account-bound limit order. |
 | `Ctrl+A` | `hotkeys/sell_1_1_ask.das` | Sell full position at ask. |
 | `Ctrl+S` | `hotkeys/sell_1_2_ask.das` | Sell half position at ask. |
 | `Ctrl+D` | `hotkeys/sell_1_4_ask.das` | Sell quarter position at ask. |
@@ -576,27 +576,35 @@ before using the presets: they issue inquiries independently of AL ON/OFF.
   relabeled offset short buttons. Plain entries and exit cushions are independent
   of this change. The routing resolver is unchanged and still classifies the
   final limit against the quotes.
-- `Cover 1/1 Ask+` cancels working orders for the montage symbol, then uses the
-  native `Share=Pos; SEND=Reverse` command at Ask plus the smaller of `$exitOffset`
-  and `Ask * $exitOffsetMaxPct` (or the fixed offset when the ceiling is disabled). DAS resolves the position
-  quantity and direction internally; for a short it sends a buy for the full
-  short based on the position visible at submission. An older order can still
-  fill after cancellation is requested. If invoked while long, `SEND=Reverse` closes
-  the long with a sell, so treat this as a full-position close hotkey.
-- `Cover 1/2 Ask+` and `Cover 1/4 Ask+` use the same native Reverse command
-  and the same capped Ask+ pricing for half or a quarter of the current position.
-  Quantities are calculated after cancelling older orders, rounded down to
-  whole shares, and clamped to at least one share and at most the current position.
-  They do nothing while flat and abort if the montage account or symbol changes.
-  Like Cover 1/1, they reduce a long if invoked while long. That long-side use
-  does not enter the half/quarter sell protection workflow and does not restore
-  long protection automatically; use the Sell hotkeys for managed long partials.
+- All Sell/Cover buttons, automatic TP exits, GTFO and Hijack Exit submit
+  account/symbol-bound order objects. They do not invoke the Montage BUY/SELL
+  submission path or inherit its attached entry-trigger fields. An enabled or
+  incomplete entry trigger therefore does not participate in these exit orders.
+  This does not disable the Montage trigger checkbox or edit its trigger fields.
+- `Cover 1/1 Ask+` cancels working orders for the montage account/symbol, then
+  submits a full-position limit at Ask plus the smaller of `$exitOffset` and
+  `Ask * $exitOffsetMaxPct` (or the fixed offset when the ceiling is disabled).
+  It retains native Montage price rounding. Immediately before submission, it
+  rereads the signed account position and explicitly supplies the account,
+  symbol, side, quantity, rounded price, resolved route and DAY+ time-in-force.
+  Missing position data, a flat position, a direction change, or a changed
+  montage account/symbol aborts the exit. Cancellation and submission are not
+  atomic: an older order can still fill after this final position check.
+- `Cover 1/2 Ask+` and `Cover 1/4 Ask+` use the same direct submission and
+  capped Ask+ pricing for half or a quarter of the freshly read remaining
+  position. Quantities round down to whole shares, with a minimum of one share
+  and a maximum of the current position. All covers do nothing while flat.
+  They retain their direction-aware closing behavior: buy to reduce a short,
+  or sell to reduce a long. Long-side use does not enter the managed partial
+  Sell workflow or restore long protection automatically; use Sell hotkeys
+  for managed long partials. Short stop/TP handling still waits for working
+  BUY covers to finish or cancel before protecting the actual remaining short.
+  Manual covers retain no scripted fill deadline.
   On page 3 of both Stream Deck profiles, the buttons are arranged
   Cover 1/4, Cover 1/2, Cover 1/1 from left to right.
 - `Cover 1/1 Bid`, `Cover 1/2 Bid`, and `Cover 1/4 Bid` use plain Bid
-  with no offset. They use native Reverse and the same whole-share quantity
-  calculation as the partial Ask+ covers, including flat, quote, and montage checks.
-  They reduce a short with a buy, or a long with a sell if invoked while long.
+  with no offset, native price rounding and the same direct submission,
+  signed-position sizing and account/symbol checks as Ask+ covers.
   Page 3 places Tier 1–4 Bid short buttons across the top right, and quarter,
   half, and full Bid cover buttons across the left of the second row on both decks.
   The Bid short buttons follow the same six quantity-multiplier states as Ask shorts.
@@ -794,8 +802,7 @@ These controls help prevent low-quality fills and oversized risk.
   SIM when `$applyLiveGuardsToSim = 1`), the timer submits a direction-aware
   full-position emergency exit, locks all montage order buttons, and sets
   `$HIJACKED_LOCKED` to block new buys. Longs exit at `Bid - $exitOffset` and
-  shorts cover at `Ask + $exitOffset` through BESTL in AUTOL mode or `$gtfoRoute` in manual mode using native
-  `SEND=Reverse`. Re-running `Set Global Variables` clears the script lock;
+  shorts cover at `Ask + $exitOffset` through BESTL in AUTOL mode or `$gtfoRoute` in manual mode using a direct account-bound limit order. Re-running `Set Global Variables` clears the script lock;
   montage unlock is manual (see reset instructions below).
 - Single-position guard: when `$singlePositionGuard = 1`, buy hotkeys block another tracked long in the same account. Manual shorts are independent. The timer checks original account/symbol position records across montage changes. A confirmed flat/short releases the guard; unavailable position data retains it.
 - Per-trade risk cap: blocks entries when projected risk exceeds
@@ -821,7 +828,7 @@ Disabling it does not clear a lock that has already triggered. To clear that
 lock explicitly, run `$HIJACKED_LOCKED = 0; LockAllMontage Unlock;`.
 
 If the timer detects a position larger than `$maxPositionSize`, it:
-- Submits a full-position native `Reverse` through BESTL in AUTOL mode or `$gtfoRoute` in manual mode: sells a long at
+- Submits a direct full-position limit order through BESTL in AUTOL mode or `$gtfoRoute` in manual mode: sells a long at
   `Bid - $exitOffset` or covers a short at `Ask + $exitOffset`.
 - Locks all montage order buttons via `LockAllMontage Lock`.
 - Sets `$HIJACKED_LOCKED` to block new buys.
@@ -1017,7 +1024,7 @@ have not yet passed that live qualification.
 | Inline buy after any fill | Cancels remainder after processing that fill or exhausting its bounded polling window |
 | Half/quarter long sell | Default 2s, from `$maxPolls * $pollMs / 1000`; cancel residual and confirm before protection |
 | Automatic TP sell/cover | 3s; cancel residual and confirm before protection |
-| Full long sell, native manual cover, GTFO, or an ordinary BE limit | No scripted fill timeout; monitor/cancel the working limit order |
+| Full long sell, manual cover, GTFO, or an ordinary BE limit | No scripted fill timeout; monitor/cancel the working limit order |
 | STOP/SLP protection | No entry-timeout cancellation; triggering and order lifetime depend on DAS/broker handling and TIF |
 
 

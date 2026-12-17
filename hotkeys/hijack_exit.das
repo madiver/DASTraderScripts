@@ -63,8 +63,8 @@ if ($needExit != 1 || $displayPos <= 0) {
     return;
 }
 
-// Use an aggressive limit for pre-market compatibility. Native Reverse closes
-// the current position without adding past flat in either direction.
+// Use an aggressive limit for pre-market compatibility and submit directly.
+// Explicit account/symbol fields avoid inheriting Montage entry triggers.
 FocusWindow Primary_OE;
 
 $myAcc = StrTrim("" + $M.Account);
@@ -105,7 +105,11 @@ $scopedAccountObj.CancelOrder("BUY|SELL", $mySym, 0);
 SetVar("TRADE_CONTEXT_ACCOUNT", $myAcc);
 SetVar("TRADE_CONTEXT_SYMBOL", $mySym);
 ExecHotkey("Load Trade Context");
-if ($tradeContextValid == 1) { ExecHotkey("Invalidate Trade Alerts"); }
+if ($tradeContextValid != 1 || $tradePositionValid != 1) {
+    ExecHotkey("End Trade Action");
+    return;
+}
+ExecHotkey("Invalidate Trade Alerts");
 Wait(100);
 
 // Cancelling a working order can briefly make GetCurrPos() return zero. Poll
@@ -171,8 +175,29 @@ Price=$px;
 if ($px >= 1) { Price=Round2; }
 if ($px < 1)  { Price=Round3; }
 if ($px < 0.25) { Price=Round4; }
-Share=Pos;
-SEND=Reverse;
-MsgLog("Hijack Exit: submitted " + $direction + " full-position Reverse for " + $mySym + " at " + $px + " via " + $route + ".");
+// Re-read the bound account position after rounding, then size the direct exit.
+ExecHotkey("Read Position Only");
+if ($tradePositionValid != 1 || $posNow == 0 || ($direction == "LONG" && $posNow < 0) || ($direction == "SHORT" && $posNow > 0)) {
+    ExecHotkey("End Trade Action");
+    return;
+}
+if (StrTrim("" + $M.Account) != $trade.account || StrTrim("" + $M.Symb) != $trade.symbol || Price <= 0) {
+    ExecHotkey("End Trade Action");
+    return;
+}
+$hijackQty = $posNow;
+$hijackSide = "S";
+if ($posNow < 0) { $hijackQty = 0 - $posNow; $hijackSide = "B"; }
+$hijackOrder = NewOrderObj();
+$hijackOrder.Account = $trade.account;
+$hijackOrder.Symbol = $trade.symbol;
+$hijackOrder.Route = $route;
+$hijackOrder.Tif = "DAY+";
+$hijackOrder.Side = $hijackSide;
+$hijackOrder.Type = "L";
+$hijackOrder.Price = Price;
+$hijackOrder.Share = $hijackQty;
+$hijackOrder.Send();
+MsgLog("Hijack Exit: submitted " + $direction + " full-position direct exit for " + $mySym + " at " + $px + " via " + $route + ".");
 
 ExecHotkey("End Trade Action");
